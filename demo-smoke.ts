@@ -609,7 +609,12 @@ async function discover(page: Page): Promise<Ids> {
   ids.userId = firstStr(rows(await apiJson(page, '/users'), 'users')[0], ['userid', 'userId']);
   ids.teamId = firstStr(rows(await apiJson(page, '/teams'), 'teams')[0], ['teamId', 'teamid']);
   ids.complianceTypeId = firstStr(rows(await apiJson(page, `/compliance${ids.branchId ? `?branchId=${ids.branchId}` : ''}`))[0], ['complianceTypeId', 'compliancetypeid']);
-  if (ids.gstClientId) ids.gstCheckRunId = firstStr(rows(await apiJson(page, `/gst-investigation/checks/runs?clientId=${ids.gstClientId}&limit=5`), 'runs')[0], ['id']);
+  // The list mixes saved checks (source "manual") with prevention findings, and only a saved check has a
+  // check-view page; the tab sends a finding to Notice Prevention's own screen.
+  if (ids.gstClientId) {
+    const saved = rows(await apiJson(page, `/gst-investigation/checks/runs?clientId=${ids.gstClientId}&limit=20`), 'runs').find((r) => str(field(r, 'source')) === 'manual');
+    ids.gstCheckRunId = firstStr(saved, ['id']);
+  }
   return ids;
 }
 
@@ -704,7 +709,13 @@ async function sweepInvestigation(page: Page, taskIds: string[]): Promise<void> 
 
 async function sweep(page: Page, ids: Ids): Promise<void> {
   say('\nPages');
-  for (const p of STATIC_PAGES) await visit(page, p);
+  // "My Clients" is in the menu only when Client Ownership mode is on; typed in by hand it answers 403.
+  const myClientsInMenu = (await page.locator('a[href="/my-clients"]').count().catch(() => 0)) > 0;
+  if (!myClientsInMenu) say('  /my-clients skipped: not in this firm\'s menu (Client Ownership mode is off)');
+  for (const p of STATIC_PAGES) {
+    if (p === '/my-clients' && !myClientsInMenu) continue;
+    await visit(page, p);
+  }
 
   const casePages: [CaseRow | null, string][] = [
     [ids.gstr1Current, 'gstr1-current'], [ids.gstr1Last, 'gstr1-last-filed'],
@@ -1068,38 +1079,6 @@ async function readNotice(page: Page, pr: PullResult, taskIds: string[]): Promis
   return chosen.taskId;
 }
 
-/** (e2) AI prefill. No screen calls aiPrefillInvestigationApi today, so look for a button on every step,
- *  and when there is none, call the endpoint the way the app would (demo firm only: it costs nothing there). */
-async function aiPrefill(page: Page, pr: PullResult, taskId: string | null): Promise<void> {
-  if (!taskId) return done(pr, 'SKIP', 'No notice task to try it on.');
-  await open(page, `/notice-tasks/${taskId}/investigation`);
-  for (const label of INVESTIGATION_STEPS) {
-    await stepButton(page, label).click({ timeout: 5000 }).catch(() => undefined);
-    await page.waitForTimeout(300);
-    await leaveReadIfAsked(page);
-    await waitIdle(page, 6000);
-    const b = page.getByRole('button', { name: /prefill/i }).first();
-    if (await b.isVisible().catch(() => false)) {
-      pr.seen.push(`Found "${clip(await b.innerText().catch(() => ''), 40)}" on step "${label}"`);
-      const since = Date.now();
-      const respP = page.waitForResponse((r) => /ai-prefill/.test(r.url()), { timeout: PULL_BUDGET_MS }).catch(() => null);
-      await b.click();
-      const resp = await respP;
-      const t = await waitForToast(page, /./, since, 3000);
-      if (t) pr.seen.push(`Toast: ${t.text}`);
-      if (!resp) return done(pr, 'FAIL', 'Pressed, but no ai-prefill request answered.');
-      return done(pr, resp.status() < 400 ? 'PASS' : 'FAIL', `ai-prefill answered ${resp.status()}`);
-    }
-  }
-  pr.seen.push('No button with "prefill" in its name on any of the five steps (the UI never calls aiPrefillInvestigationApi)');
-  const r = await api(page, 'POST', '/gst-investigation/investigation/ai-prefill', { taskId });
-  const reasons = rows(field(r.json, 'reasons')).length;
-  const amount = field(r.json, 'allegedAmount');
-  pr.seen.push(`Direct POST /gst-investigation/investigation/ai-prefill → ${r.status}: ${clip(JSON.stringify(r.json), 200)}`);
-  if (r.status >= 400) return done(pr, 'FAIL', `No button in the UI, and the endpoint answered ${r.status}.`);
-  done(pr, 'WARN', `No button in the UI; the endpoint itself answered (reasons=${reasons}, allegedAmount=${String(amount)}).`);
-}
-
 /** (f) Notice Prevention → Run now (the newest month the picker offers) → "Checked …". */
 async function runPrevention(page: Page, pr: PullResult): Promise<void> {
   await open(page, '/notice-prevention');
@@ -1188,7 +1167,7 @@ async function pressButtons(page: Page, ids: Ids): Promise<void> {
   if (!state.isDemo && !ALLOW_NON_DEMO) {
     const why = `Signed-in firm "${state.firmName}" does not contain "${DEMO_FIRM_NAME}"; buttons not pressed (they would queue real jobs). Set ALLOW_NON_DEMO=1 to override.`;
     say(`  ${why}`);
-    for (const name of ['Notices pull', 'Pull from Tally', 'IMS sync', 'GST Ledgers sync', 'Investigation Read (AI)', 'Investigation AI prefill', 'Notice prevention run', 'GST check']) {
+    for (const name of ['Notices pull', 'Pull from Tally', 'IMS sync', 'GST Ledgers sync', 'Investigation Read (AI)', 'Notice prevention run', 'GST check']) {
       pulls.push({ name, slug: '', status: 'SKIP', detail: why, seen: [], toasts: [], apiErrors: [], consoleErrors: [], pageErrors: [], screenshot: null, durationMs: 0 });
     }
     return;
@@ -1213,13 +1192,10 @@ async function pressButtons(page: Page, ids: Ids): Promise<void> {
     skip('GST Ledgers sync (one client)', 'No GST client found.');
   }
 
-  let readTask: string | null = null;
   if (ids.noticeTaskIds.length) {
-    await runPull(page, 'Investigation: Read the notice (AI)', 'investigation-read', async (pr) => { readTask = await readNotice(page, pr, ids.noticeTaskIds); });
-    await runPull(page, 'Investigation: AI prefill', 'investigation-prefill', (pr) => aiPrefill(page, pr, readTask ?? ids.noticeTaskIds[0] ?? null));
+    await runPull(page, 'Investigation: Read the notice (AI)', 'investigation-read', async (pr) => { await readNotice(page, pr, ids.noticeTaskIds); });
   } else {
     skip('Investigation: Read the notice (AI)', 'No notice task found.');
-    skip('Investigation: AI prefill', 'No notice task found.');
   }
 
   if (SKIP_PREVENTION) {
