@@ -1,0 +1,25 @@
+/** Survey: the ITC Position decision, reached from the case panel's "Credit decided on every purchase" line. */
+import { chromium } from '@playwright/test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { creds, login, openCase, dismissBanner, sleep } from './lib.js';
+import { pick, settle } from './flow.js';
+const c = creds()[process.argv[2] ?? '1']!;
+const OUTDIR = process.env.SURVEY_OUT!; mkdirSync(OUTDIR, { recursive: true });
+const browser = await chromium.launch({ headless: true });
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-IN', timezoneId: 'Asia/Kolkata' });
+await context.addInitScript(() => { try { const ist = new Date(Date.now() + 5.5 * 3600e3); sessionStorage.setItem('attendance_checkin_shown', `${ist.getUTCFullYear()}-${String(ist.getUTCMonth() + 1).padStart(2, '0')}-${String(ist.getUTCDate()).padStart(2, '0')}`); } catch { /* fine */ } });
+const page = await context.newPage(); page.setDefaultTimeout(30_000);
+let n = 30;
+const shot = async (name: string) => { await dismissBanner(page); await sleep(800); const f = `${OUTDIR}/${++n}-${name}`; await page.screenshot({ path: `${f}.png`, fullPage: true }); writeFileSync(`${f}.txt`, (await page.locator('body').innerText()).replace(/[ \t]+/g, ' ')); console.log('shot', f); };
+await login(page, c);
+await openCase(page, c);
+const line = page.locator('div', { hasText: /^Credit decided on every purchase/ }).first();
+await page.getByText('Credit decided on every purchase').locator('xpath=ancestor::*[.//button[normalize-space()="View"]][1]').getByRole('button', { name: 'View' }).click();
+await page.getByText(/Table 4 as it will go into GSTR-3B/).first().waitFor({ timeout: 120_000 }); await sleep(2000);
+console.log('url', page.url());
+await shot('itc-position');
+await pick(page, 'HP/1042'); await sleep(800); await shot('itc-position-picked');
+await page.getByRole('button', { name: 'Claim', exact: true }).first().click(); await settle(page, 2500); await shot('itc-position-claimed');
+await page.goBack(); await sleep(3000); await shot('case-panel-after-itc');
+void line;
+await browser.close();

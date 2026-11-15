@@ -3,7 +3,7 @@
  * per journey, and a caption card that names each step's action and the result to look for. The card sits
  * top-right, clear of the step buttons (bottom), the figures (centre) and the toasts (bottom-right).
  */
-import { chromium, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { chromium, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import path from 'node:path';
@@ -53,9 +53,9 @@ export async function dismissBanner(page: Page): Promise<void> {
   if (await x.isVisible().catch(() => false)) await x.click({ timeout: 2000 }).catch(() => undefined);
 }
 
-export async function caption(page: Page, action: string, expected: string, holdMs = 3200): Promise<void> {
+export async function caption(page: Page, action: string, expected: string, holdMs = 3200, labels: [string, string] = ['Action', 'Expected']): Promise<void> {
   await dismissBanner(page);
-  await page.evaluate(([a, e]) => {
+  await page.evaluate(([a, e, la, le]) => {
     let box = document.getElementById('demo-caption');
     if (!box) {
       box = document.createElement('div');
@@ -68,13 +68,64 @@ export async function caption(page: Page, action: string, expected: string, hold
       } as Partial<CSSStyleDeclaration>);
       document.body.appendChild(box);
     }
-    box.innerHTML = `<div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#a5b4fc;margin-bottom:4px">Action</div><div style="font-weight:600">${a}</div>`
-      + (e ? `<div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#86efac;margin:8px 0 4px">Expected</div><div>${e}</div>` : '');
-  }, [action, expected]);
+    // A highlighted element under the card's usual place (the left menu) moves the card to the bottom-left.
+    const hl = document.getElementById('demo-hl');
+    const r = hl && hl.style.display !== 'none' ? hl.getBoundingClientRect() : null;
+    const clash = !!r && r.left < 250 && r.top < 420;
+    Object.assign(box.style, clash ? { top: 'auto', bottom: '20px' } : { top: '104px', bottom: 'auto' });
+    box.innerHTML = `<div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#a5b4fc;margin-bottom:4px">${la}</div><div style="font-weight:600">${a}</div>`
+      + (e ? `<div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#86efac;margin:8px 0 4px">${le}</div><div>${e}</div>` : '');
+  }, [action, expected, labels[0], labels[1]]);
   await sleep(holdMs);
 }
 
+/**
+ * What a caption is about, boxed on the screen the way the PDF guides box it: a red rounded frame round the
+ * element (or round two elements together), with the rest of the screen dimmed a little. The frame follows the
+ * element as the page scrolls and disappears when the element does (a click that changes the page).
+ */
+export interface Target { at: Locator; also?: Locator; closest?: string; wide?: number }
+export async function highlight(page: Page, t: Target | null): Promise<void> {
+  await page.evaluate(() => {
+    document.querySelectorAll('[data-demo-hl]').forEach((e) => e.removeAttribute('data-demo-hl'));
+    document.getElementById('demo-hl')?.remove();
+  });
+  if (!t) return;
+  const mark = async (l: Locator) => l.first().evaluate((el, o) => {
+    let x: Element = el;
+    if (o.closest) x = el.closest(o.closest) ?? el;
+    if (o.wide) { let p: Element | null = el; while (p && p.getBoundingClientRect().width < o.wide) p = p.parentElement; x = p ?? el; }
+    x.setAttribute('data-demo-hl', '1');
+  }, { closest: t.closest ?? null, wide: t.wide ?? null }, { timeout: 8000 });
+  await mark(t.at);
+  if (t.also) await mark(t.also);
+  await t.at.first().evaluate((el) => el.closest('[data-demo-hl]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }) ?? el.scrollIntoView({ block: 'center', behavior: 'smooth' })).catch(() => undefined);
+  // Sent as text: the script runner renames inner helper functions, which the browser would not know.
+  await page.evaluate(`(() => {
+    const box = document.createElement('div');
+    box.id = 'demo-hl';
+    Object.assign(box.style, {
+      position: 'fixed', zIndex: '2147483646', pointerEvents: 'none', border: '3px solid #e11d48', borderRadius: '9px',
+      boxShadow: '0 0 0 9999px rgba(15, 23, 42, 0.22)', transition: 'all 120ms ease-out', display: 'none',
+    });
+    document.body.appendChild(box);
+    const tick = () => {
+      if (!document.getElementById('demo-hl')) return;
+      const els = [...document.querySelectorAll('[data-demo-hl]')].filter((e) => e.isConnected);
+      if (!els.length) { box.style.display = 'none'; requestAnimationFrame(tick); return; }
+      const rs = els.map((e) => e.getBoundingClientRect());
+      const x0 = Math.min(...rs.map((r) => r.left)) - 6, y0 = Math.min(...rs.map((r) => r.top)) - 6;
+      const x1 = Math.max(...rs.map((r) => r.right)) + 6, y1 = Math.max(...rs.map((r) => r.bottom)) + 6;
+      Object.assign(box.style, { display: 'block', left: x0 + 'px', top: y0 + 'px', width: (x1 - x0) + 'px', height: (y1 - y0) + 'px' });
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  })()`);
+  await sleep(700);
+}
+
 export async function clearCaption(page: Page): Promise<void> {
+  await highlight(page, null).catch(() => undefined);
   await page.evaluate(() => document.getElementById('demo-caption')?.remove());
 }
 
