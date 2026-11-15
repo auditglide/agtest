@@ -1,0 +1,17 @@
+import { open, login, openCase, creds, sleep, snap } from './lib.js';
+import { btn as B } from './flow.js';
+const c = creds()['5']!;
+const { page, finish } = await open('probe');
+page.on('response', async (r) => { if (/\/gstr3b\/run\//.test(r.url())) { let body = ''; try { body = (await r.text()).slice(0, 300); } catch { /* */ } console.log('RESP', r.status(), r.url().replace('http://localhost:3000', ''), body.replace(/\s+/g, ' ')); } });
+await login(page, c);
+await openCase(page, c);
+await B(page, /Start filing/).click();
+await B(page, /5 File/).waitFor({ timeout: 150_000 }); await B(page, /5 File/).click();
+await B(page, /Confirm the breakup/).waitFor({ timeout: 150_000 }); await sleep(1000);
+await B(page, /Confirm the breakup/).click();
+await sleep(15_000);
+const body = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
+const i = body.indexOf('Four steps on the portal');
+console.log('TEXT', body.slice(i, i + 700));
+await snap(page, 'probe5');
+await finish();

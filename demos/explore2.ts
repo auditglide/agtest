@@ -1,0 +1,23 @@
+import { open, login, openCase, creds, sleep, snap, BASE } from './lib.js';
+const c = creds()['2']!;
+const { page, finish } = await open('explore2');
+const dump = async (label: string, from = 'Back to the case', len = 3000) => {
+  await sleep(800);
+  const buttons = await page.getByRole('button').allInnerTexts();
+  const cleaned = buttons.map((b) => b.trim().replace(/\s+/g, ' ')).filter((b) => b && !/^(FILING|RECONCILIATION|NOTICE & PREVENTION|CLIENTS & BILLING|FIRM|ME|P Priya Nair)$/.test(b));
+  const body = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
+  const i = body.indexOf(from);
+  console.log(`\n== ${label} ==\nBUTTONS: ${cleaned.join(' | ')}\nTEXT: ${body.slice(i >= 0 ? i : 0, (i >= 0 ? i : 0) + len)}`);
+  await snap(page, label.replace(/\W+/g, '-'));
+};
+await login(page, c);
+await openCase(page, c);
+await dump('panel2');
+await page.getByRole('button', { name: /Start filing/ }).click();
+await page.getByRole('button', { name: /Next · ITC/ }).waitFor({ timeout: 120_000 });
+await dump('outward2', 'Back to the case', 3600);
+await page.goto(`${BASE}/itc-position?client=${c.clientId}&period=102026`);
+await page.getByText(/ITC AS PER 2B|Table 4|4\(A\)/i).first().waitFor({ timeout: 120_000 }).catch(() => undefined);
+await sleep(6000);
+await dump('itcpos2', 'ITC Position', 4000);
+await finish();

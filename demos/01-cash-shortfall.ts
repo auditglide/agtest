@@ -1,0 +1,82 @@
+/**
+ * Demo 1 · Normal monthly filing with a cash shortfall.
+ * IGST liability ₹50,000; current ITC ₹30,000; opening credit ₹10,000; cash ₹5,000.
+ * Expected: ₹40,000 through credit, ₹10,000 through cash, a ₹5,000 deposit on the way.
+ */
+import { open, login, openCase, creds, caption, clearCaption, sleep, demoData, portal, snap } from './lib.js';
+const c = creds()['1']!;
+portal({ offset: 'ok', file: 'ok', otp: 'ok', liabilityOther: null, arn: 'AA271026000001X' });
+const { page, finish } = await open('01-normal-monthly-cash-shortfall');
+const btn = (name: RegExp | string) => page.getByRole('button', { name }).first();
+process.on('uncaughtException', async (e) => { console.error(e); try { await snap(page, '01-failed'); await finish(); } catch { /* nothing */ } process.exit(1); });
+process.on('unhandledRejection', async (e) => { console.error(e); try { await snap(page, '01-failed'); await finish(); } catch { /* nothing */ } process.exit(1); });
+const strip = async (label: RegExp) => { await btn(label).click(); await sleep(1500); };
+const dumpText = async (from: string, len = 900) => { const b = (await page.locator('body').innerText()).replace(/\s+/g, ' '); const i = b.indexOf(from); console.log('TEXT', b.slice(i >= 0 ? i : 0, (i >= 0 ? i : 0) + len)); };
+
+await caption(page, 'Sign in as the firm\'s partner.', 'The dashboard opens.', 1200);
+await login(page, c);
+await caption(page, 'Open Ambar Foods\' GSTR-3B case for October 2026.', 'The case panel lists what feeds each table of the return, and what still needs a hand.', 1500);
+await openCase(page, c);
+await caption(page, 'Read the panel: GSTR-1 and 2B are in; three lines still need a hand.', 'IMS not confirmed · credit on 1 purchase undecided · reverse charge not confirmed. Estimated cash to find ₹20,000 before the ledgers are read.', 6000);
+
+await caption(page, 'Confirm there were no IMS actions this month.', 'The IMS line turns confirmed.', 1500);
+await btn('No IMS changes').click(); await sleep(2500);
+await caption(page, 'Confirm there were no reverse-charge purchases: zeros.', '3.1(d) stays ₹0 and the reverse-charge line turns confirmed.', 1500);
+await btn('Confirm').click(); await sleep(1200);
+await btn('Confirm').click(); await sleep(2500);
+await caption(page, 'Start filing.', 'Step 1, Outward: every line is read from the filed GSTR-1 and locked.', 2500);
+await btn(/Start filing/).click();
+await btn(/Next · ITC/).waitFor({ timeout: 90_000 });
+await caption(page, 'Outward: 3.1(a) taxable ₹2,77,778, IGST ₹50,000, from the filed GSTR-1.', 'The section breakdown adds back to 3.1(a): difference 0. No exports, no reverse charge.', 6000);
+await caption(page, 'Table 5: confirm exempt, nil-rated and non-GST purchases as zeros.', 'Table 5 turns confirmed.', 1500);
+await btn(/Confirm, zeros included/).click(); await sleep(2500);
+await caption(page, 'Next · ITC.', 'Step 2: Table 4 built from the 2B and the decisions on each purchase.', 1500);
+await btn(/Next · ITC/).click();
+await btn(/Next · Review/).waitFor({ timeout: 90_000 });
+await caption(page, 'ITC: 4(A)(5) ₹30,000 from one 2B invoice; nothing reversed; net ITC 4(C) ₹30,000.', 'All five portal checks pass.', 6000);
+await caption(page, 'Next · Review.', 'Step 3: our upload against the portal\'s auto-draft, and last month.', 1500);
+await btn(/Next · Review/).click();
+await btn(/Next · Offset/).waitFor({ timeout: 90_000 });
+await caption(page, 'Review: three lines differ from the portal draft, each explained.', 'Sign-off pending.', 5000);
+await caption(page, 'Mark reviewed.', 'Sign-off recorded. It stops matching if any figure changes afterwards.', 1500);
+await btn('Mark reviewed').click(); await sleep(2500);
+await caption(page, 'Next · Offset & pay.', 'Step 4: credit first, then cash.', 1500);
+await btn(/Next · Offset/).click();
+await btn(/Next · File/).waitFor({ timeout: 90_000 });
+await caption(page, 'Offset: IGST ₹50,000 payable. ₹40,000 through credit (₹30,000 this month + ₹10,000 opening), ₹10,000 to cash.', 'Cash ledger holds ₹5,000: cash shortfall ₹5,000. Challan PMT-06 ₹5,000 IGST. Filing opens when the shortfall is 0.', 8000);
+await caption(page, 'Optimise offsets.', 'The grid stays as it is: credit was already fully used.', 1500);
+await btn(/Optimise offsets/).click(); await sleep(2500);
+await caption(page, 'Pay the ₹5,000 challan on the portal (simulated) and come back to the step.', 'Cash ledger, tax ₹10,000. Shortfall 0. The challan panel says nothing to pay.', 2000);
+demoData('deposit 1 5000');
+await strip(/Review/); await strip(/4 Offset & pay/);
+await btn(/Next · File/).waitFor({ timeout: 90_000 });
+await caption(page, 'Offset after the deposit.', 'Shortfall, all heads: 0. ₹10,000 to cash is covered.', 6000);
+await caption(page, 'Next · File.', 'Step 5: the four portal steps, one button each.', 1500);
+await btn(/Next · File/).click();
+await btn(/Save on the portal|File through AuditGlide/).waitFor({ timeout: 90_000 });
+await caption(page, 'Choose how to file: through AuditGlide.', 'The four portal steps appear. Nothing sent yet.', 1500);
+await btn(/^File through AuditGlide/).click(); await sleep(3000);
+await caption(page, 'Save on the portal.', 'Step 1 done: the return is saved and its reference checked.', 1500);
+await btn(/Save on the portal/).click(); await sleep(6000);
+await caption(page, 'Pay and settle the liability.', 'The portal\'s liability agrees with ours. ₹40,000 credit and ₹10,000 cash are set off. Step 2 done.', 1500);
+await btn(/Pay and settle/).click(); await sleep(6000);
+await caption(page, 'Confirm the liability breakup: all of it is this period.', 'Step 3 done; the final summary is read back.', 1500);
+await btn(/Confirm the breakup/).click(); await sleep(6000);
+await caption(page, 'Send the code to the client.', 'The client receives a code on the registered mobile and email.', 1500);
+await btn(/Send the code/).click();
+await page.getByLabel('Filing code').waitFor({ timeout: 60_000 }); await sleep(2500);
+await caption(page, 'Enter the 6-digit code the client read out, and file.', 'The portal files the FINAL summary it showed us, byte for byte, and answers with the ARN.', 1500);
+await page.getByLabel('Filing code').fill('123456'); await sleep(1200);
+await btn(/^File$/).click();
+await page.getByText(/AA271026000001X/).first().waitFor({ timeout: 120_000 }); await sleep(2000);
+await caption(page, 'Filed.', 'Step 4 done with ARN AA271026000001X. The figures filed are frozen; the case moves to Completed, pending verification.', 7000);
+await dumpText('Four steps on the portal', 900);
+await snap(page, '01-filed');
+await caption(page, 'Reopen the case.', 'The filed return replaces the steps: what closed with this filing, and what carries forward into November.', 1500);
+await openCase(page, c, /Carried forward|What closed with this filing/); await sleep(2000);
+await caption(page, 'The filed summary.', 'ARN, the liability and how it was paid, what closed (GSTR-1A shut for October) and what carries into November.', 9000);
+await dumpText('Filed', 1600);
+await snap(page, '01-filed-2');
+await page.mouse.wheel(0, 500); await sleep(3000);
+await clearCaption(page);
+await finish();
