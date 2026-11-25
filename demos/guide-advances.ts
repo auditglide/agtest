@@ -1,6 +1,6 @@
 /**
- * Team brief · Advance receipts, five pages: getting there, the advances in the GSTR-1, the advances page, using an advance and
- * the checks, and the year (GSTR-9 Table 4F). Captured from DEV, not the demo seed.
+ * Team brief · Advance receipts, five pages: where advances live (the client's Advances tab, and each GSTR-1), the tab,
+ * using an advance and the checks, the year (GSTR-9 Table 4F), and the advances in the GSTR-1. Captured from DEV.
  * Sample: Gupta Sunrise Exports Pvt Ltd, October 2026. Two advances from Zoho Books received in September
  * (₹50,000 at 18% Maharashtra, ₹10,000 at 12% Karnataka) and one typed (₹10,000 at 18% Delhi); in October
  * ₹40,000 and ₹10,000 set against invoices and ₹5,000 refunded; ₹15,000 open, which is GSTR-9 Table 4F.
@@ -43,65 +43,35 @@ await page.fill('input[type="password"]', login.PASSWORD!);
 await page.keyboard.press('Enter');
 await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 30_000 });
 
-// ── 0 · Getting there ────────────────────────────────────────────────────────────────────────────────────
+// ── 1 · Where advances live ──────────────────────────────────────────────────────────────────────────────
 await go(`/clients/${GUPTA}`);
 const fileGstr1 = page.getByTestId(`client-return-${OCT_CASE}`);
-await fileGstr1.waitFor({ timeout: 60_000 }); await sleep(1500);
-await cap({ part: 'A', title: 'Getting to the advances', full: true,
-  from: 'Click Clients in the left menu, under Clients & Billing, then the client: here Gupta Sunrise Exports Pvt Ltd.',
+const advTab = page.getByRole('tab', { name: 'Advances' });
+await fileGstr1.waitFor({ timeout: 60_000 }); await advTab.waitFor(); await sleep(1500);
+await cap({ part: 'A', title: 'Where advances live', area: [page.getByText('Gupta Sunrise Exports Pvt Ltd', { exact: true }).nth(1).locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]'), page.getByRole('tablist')], areaPad: 14,
+  from: 'Click Clients in the left menu, then the client: here Gupta Sunrise Exports Pvt Ltd.',
   marks: [
-    { at: page.getByTestId('nav-clients'), text: 'Clients: the firm\'s clients. Click the client to open its page.', pad: 4 },
-    { at: page.getByText('Gupta Sunrise Exports Pvt Ltd', { exact: true }).nth(1), text: 'The client\'s page, with its open returns at the top.' },
-    { at: fileGstr1, text: 'Click File GSTR-1 · Oct 2026. The month\'s GSTR-1 opens; the Advances box is at the foot of step 4, Fix gaps (next page).' },
-  ],
-  note: { title: 'Every way into the advances page', lines: [
-    'From the client: Clients, the client, File GSTR-1 for the month, then Link by hand on the advances page at the foot of the Advances box.',
-    'From the case: the client\'s GSTR-1 case for the month, Start on GSTR-1 Preparation, then the same link.',
-    'From Sales vs GSTR-1: Carried into a later return. Pick the client and month at the top of the page.',
-    'From the notification when the client uploads an advance register asked for with Ask the client: it opens the page for that client and month.',
-    'There is no entry for it in the left menu.',
-  ] } });
+    { at: advTab, text: 'Advances: every client has this tab, with the history of all its advances, open and settled.' },
+    { at: fileGstr1, text: 'The same advances show in each month\'s GSTR-1 case, at the foot of step 4, Fix gaps.' },
+  ] });
 
-// ── 1 · The GSTR-1 ───────────────────────────────────────────────────────────────────────────────────────
-await fileGstr1.click();
-await page.waitForURL(/\/gstr1/);
-const panel = page.getByTestId('advances-panel');
-await panel.waitFor({ timeout: 60_000 }); await sleep(1500);
-const suggestions = panel.getByTestId('adv-suggestion');
-const linked = panel.getByTestId('adv-linked');
-await cap({ part: 'A', title: 'Advances in the GSTR-1', area: panel, scrollTo: panel, top: 70,
-  from: 'Clicked File GSTR-1 · Oct 2026 on the client\'s page (previous page). The Advances box is at the foot of step 4, Fix gaps.',
-  marks: [
-    { at: panel.getByTestId('adv-11a'), also: panel.getByTestId('adv-11b'), text: '11A and 11B this return carries. They go into the JSON and the offline-tool workbook when the return is approved.', pad: 6 },
-    { at: panel.getByText(/comes out at/), text: 'Red stops approval. Here October\'s ₹5,000 refund is more than October\'s advances for Karnataka 12%, so that 11A row is negative.' },
-    { at: panel.getByTestId('adv-unfiled'), text: 'Amber is a warning: these advances are in 11A of September\'s GSTR-1, which is not filed yet.' },
-    { at: suggestions.first(), also: suggestions.last(), text: 'To confirm: Accept, or Not against this invoice. A rejected pair is remembered and never suggested again.' },
-    { at: linked.first(), also: linked.last(), text: 'Linked this month: from Zoho Books, or matched automatically. Undo takes a link back.' },
-    { at: panel.getByText('Still open', { exact: true }), also: panel.getByText('Link by hand on the advances page'), text: 'Advances with something left. The link opens the advances page (next page).' },
-  ],
-  note: { title: 'How 11A and 11B are worked out', lines: [
-    '11A for a month = advances received that month, less any part already used by an invoice of the same month, less refunds made that month. By place of supply and rate.',
-    '11B for a month = the part of earlier advances (opening balances included) used by invoices raised this month.',
-    'The invoice stays at full value in B2B / B2C. Only the tax on the advance moves.',
-    'Worked out from the advances every time the page is read, so a link made after the return was built shows at once.',
-    'Matching when the month\'s invoices are read: same GSTIN with one open advance at that rate and place is linked; several advances are suggested oldest first; no GSTIN is matched by customer name and suggested.',
-    'B2C small invoices lose their names in the return, so they are linked by hand on the advances page.',
-  ] } });
-
-// ── 2 · The advances page ────────────────────────────────────────────────────────────────────────────────
-await panel.getByText('Link by hand on the advances page').click();
-await page.waitForURL(/carry-forward/);
+// ── 2 · The client's Advances tab ────────────────────────────────────────────────────────────────────────
+await advTab.click();
+const month = page.getByTestId('client-advances-month');
+await month.click();
+await page.getByRole('option', { name: 'Oct 2026' }).click();
 const ledger = page.getByTestId('advances-ledger');
 await ledger.getByTestId('adv-row-1').waitFor({ timeout: 60_000 }); await sleep(1500);
 const row1 = ledger.getByTestId('adv-row-1');
-await cap({ part: 'A', title: 'The advances page', area: ledger, scrollTo: ledger, top: 96,
-  from: 'Clicked Link by hand on the advances page, at the foot of the Advances box (previous page). Carried into a later return on Sales vs GSTR-1 opens it too.',
+await cap({ part: 'A', title: 'The client\'s Advances tab', area: [month, ledger], scrollTo: month, top: 96,
+  from: 'Clicked the Advances tab on the client\'s page (previous page), then picked Oct 2026 in Month.',
   marks: [
+    { at: month, text: 'Month: which month\'s 11A and 11B are shown, and where an advance typed without a date lands.' },
     { at: btnOf(page, 'Import register'), also: btnOf(page, 'Ask the client'), text: 'Import register reads the client\'s Excel register from their documents. Ask the client sends a Document Request for it; accepting the upload imports it.' },
     { at: ledger.getByText(/^11A · /), also: ledger.getByText(/^11B · /), closest: '.ml-auto', text: 'This month\'s 11A and 11B: the same figures as in the GSTR-1.' },
     { at: row1, text: 'One advance: voucher, date, customer, place and rate, taxable value, tax, and Left. The Zoho Books tag says where it came from.' },
-    { at: row1.getByRole('button', { name: 'Set against invoice' }), also: row1.getByRole('button', { name: 'Refund' }), text: 'Use it against an invoice, or refund what is left (next page).' },
-    { at: ledger.getByTestId('adv-voucher'), also: ledger.getByTestId('adv-save'), text: 'Type one in. Opening balance for advances received before the client came on; Goods for goods advances.' },
+    { at: ledger.getByTestId('adv-row-GS-RV-01'), also: ledger.getByText(/^Fully used or goods/), text: 'Fully used or goods: settled advances stay here as history.' },
+    { at: ledger.getByTestId('adv-voucher'), also: ledger.getByTestId('adv-save'), text: 'Type one in, including a client\'s first. Opening balance for advances received before the client came on; Goods for goods advances.' },
   ],
   note: { title: 'Where advances come from, and how they are kept', lines: [
     'Three ways in: Zoho Books (read with the month\'s invoices, with what Zoho applied each receipt to), the client\'s register (any columns; the layout is remembered), or typed here.',
@@ -118,7 +88,7 @@ await ledger.getByTestId('adv-row-2').getByLabel('Show uses').click();
 await row1.getByRole('button', { name: 'Set against invoice' }).click();
 await ledger.getByTestId('use-ref').waitFor();
 await cap({ part: 'A', title: 'Using an advance, and the checks', area: ledger, scrollTo: ledger, top: 96,
-  from: 'On the same page, clicked the arrow at the start of advances 1 and 2 to show their uses, then Set against invoice on advance 1.',
+  from: 'On the same tab, clicked the arrow at the start of advances 1 and 2 to show their uses, then Set against invoice on advance 1.',
   marks: [
     { at: ledger.getByTestId('use-ref'), also: ledger.getByTestId('use-save'), closest: 'tr', text: 'Set against invoice: the invoice number, its date, and how much of the advance to use (it starts at what is left).' },
     { at: ledger.getByText(/^Against INV-000005/), text: 'Each use is its own record: the invoice, its month, the amount and tax, where it came from, who and when.' },
@@ -140,7 +110,7 @@ await btnOf(page, 'Cancel').click();
 const year = page.getByTestId('advances-year');
 await year.getByTestId('year-4f').waitFor({ timeout: 60_000 });
 await cap({ part: 'A', title: 'The year: filed against ours, and GSTR-9 Table 4F', area: year, scrollTo: year, top: 96,
-  from: 'Scrolled down on the same page, below the advances.',
+  from: 'Scrolled down on the same tab, below the advances.',
   marks: [
     { at: year.getByTestId('year-filed'), text: 'Each month: 11A and 11B as filed, beside ours. Same or Differs; No filed copy when we have not fetched that month\'s filed GSTR-1.' },
     { at: year.getByTestId('year-4f'), text: 'GSTR-9 Table 4F: advances received this year and still open on 31 March, with the tax.' },
@@ -154,6 +124,32 @@ await cap({ part: 'A', title: 'The year: filed against ours, and GSTR-9 Table 4F
     'Filed figures are read from the GSTR-1 summary fetched from the portal. Amendments to earlier months are shown on a line of their own.',
     'Months with nothing on either side are left out.',
     'Here: ₹70,000 received in September; in October ₹50,000 used and ₹5,000 refunded; ₹15,000 open, which is 4F.',
+  ] } });
+
+// ── 5 · The GSTR-1 ───────────────────────────────────────────────────────────────────────────────────────
+await fileGstr1.click();
+await page.waitForURL(/\/gstr1/);
+const panel = page.getByTestId('advances-panel');
+await panel.waitFor({ timeout: 60_000 }); await sleep(1500);
+const suggestions = panel.getByTestId('adv-suggestion');
+const linked = panel.getByTestId('adv-linked');
+await cap({ part: 'A', title: 'The same advances in the GSTR-1', area: panel, scrollTo: panel, top: 70,
+  from: 'Back at the top of the client\'s page, clicked File GSTR-1 · Oct 2026. The Advances box is at the foot of step 4, Fix gaps.',
+  marks: [
+    { at: panel.getByTestId('adv-11a'), also: panel.getByTestId('adv-11b'), text: '11A and 11B this return carries. They go into the JSON and the offline-tool workbook when the return is approved.', pad: 6 },
+    { at: panel.getByText(/comes out at/), text: 'Red stops approval. Here October\'s ₹5,000 refund is more than October\'s advances for Karnataka 12%, so that 11A row is negative.' },
+    { at: panel.getByTestId('adv-unfiled'), text: 'Amber is a warning: these advances are in 11A of September\'s GSTR-1, which is not filed yet.' },
+    { at: suggestions.first(), also: suggestions.last(), text: 'To confirm: Accept, or Not against this invoice. A rejected pair is remembered and never suggested again.' },
+    { at: linked.first(), also: linked.last(), text: 'Linked this month: from Zoho Books, or matched automatically. Undo takes a link back.' },
+    { at: panel.getByText('Still open', { exact: true }), also: panel.getByText('Link by hand on the client\'s Advances tab'), text: 'Advances with something left. The link opens the client\'s Advances tab for this month.' },
+  ],
+  note: { title: 'How 11A and 11B are worked out', lines: [
+    '11A for a month = advances received that month, less any part already used by an invoice of the same month, less refunds made that month. By place of supply and rate.',
+    '11B for a month = the part of earlier advances (opening balances included) used by invoices raised this month.',
+    'The invoice stays at full value in B2B / B2C. Only the tax on the advance moves.',
+    'Worked out from the advances every time the page is read, so a link made after the return was built shows at once.',
+    'Matching when the month\'s invoices are read: same GSTIN with one open advance at that rate and place is linked; several advances are suggested oldest first; no GSTIN is matched by customer name and suggested.',
+    'B2C small invoices lose their names in the return, so they are linked by hand on the client\'s Advances tab.',
   ] } });
 
 await finish();

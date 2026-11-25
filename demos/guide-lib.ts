@@ -65,15 +65,19 @@ export async function openGuide(outDir: string, meta: GuideMeta) {
    * header); without it the page is at its top. `full` keeps the left menu in the picture.
    */
   /** `from` says how this page was reached: the click, and the page it was on. Every page has one. */
-  /** `area` crops the picture to that element (plus `areaPad` px) instead of the whole window. */
-  async function cap(o: { part: string; title: string; from: string; marks: Mark[]; note?: Note; area?: Locator; areaPad?: number; scrollTo?: Locator; top?: number; full?: boolean; settle?: number }): Promise<void> {
+  /** `area` crops the picture to that element, or to the box round several (plus `areaPad` px), instead of the whole window. */
+  async function cap(o: { part: string; title: string; from: string; marks: Mark[]; note?: Note; area?: Locator | Locator[]; areaPad?: number; scrollTo?: Locator; top?: number; full?: boolean; settle?: number }): Promise<void> {
     await dismissBanner(page);
     if (o.scrollTo) await o.scrollTo.first().evaluate((el, top) => window.scrollBy(0, el.getBoundingClientRect().top - top), o.top ?? 104);
     else await page.evaluate(() => window.scrollTo(0, 0));
     await sleep(o.settle ?? 900);
     let clip = o.full ? { x: 0, y: 0, width: 1440, height: 900 } : { x: NAV_W, y: 0, width: 1440 - NAV_W, height: 900 };
     if (o.area) {
-      const b = await o.area.first().boundingBox();
+      const boxes = (await Promise.all((Array.isArray(o.area) ? o.area : [o.area]).map((l) => l.first().boundingBox()))).filter((x) => x !== null);
+      const b = boxes.length ? boxes.reduce((u, x) => {
+        const x0 = Math.min(u.x, x.x), y0 = Math.min(u.y, x.y);
+        return { x: x0, y: y0, width: Math.max(u.x + u.width, x.x + x.width) - x0, height: Math.max(u.y + u.height, x.y + x.height) - y0 };
+      }) : null;
       if (b) {
         const p = o.areaPad ?? 10, x = Math.max(0, Math.floor(b.x - p)), y = Math.max(0, Math.floor(b.y - p));
         clip = { x, y, width: Math.min(1440 - x, Math.ceil(b.width + 2 * p)), height: Math.min(900 - y, Math.ceil(b.height + 2 * p)) };
