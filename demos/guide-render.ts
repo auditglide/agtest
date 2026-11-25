@@ -41,10 +41,35 @@ const step = (s: Shot) => {
 </section>`;
 };
 
-let body = cover;
-for (const p of meta.parts) {
-  body += divider(p);
-  for (const s of ordered.filter((x) => x.part === p.id)) body += step(s);
+// Compact: one page per screen. A tall picture has its numbered points beside it, a wide one has them
+// underneath; the note follows. The page flows, so a long list pushes the note down rather than under it.
+const compactStep = (s: Shot, i: number) => {
+  const boxes = s.marks.map((m) => `<div class="box${m.h / s.height < 0.055 ? ' thin' : ''}" style="left:${(m.x / s.width) * 100}%;top:${(m.y / s.height) * 100}%;width:${(m.w / s.width) * 100}%;height:${(m.h / s.height) * 100}%"><span class="n">${m.n}</span></div>`).join('');
+  const items = s.items.map((t, k) => `<li><span class="n">${k + 1}</span><span>${esc(t)}</span></li>`).join('');
+  const wide = s.width / s.height > 1.9;
+  const k = wide ? Math.min(273 / s.width, 86 / s.height) : Math.min(182 / s.width, 120 / s.height);
+  const note = s.note ? `<div class="cnote"><h4>${esc(s.note.title)}</h4><ul>${s.note.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>` : '';
+  return `<section class="page compact">
+  <p class="ctop">${esc(meta.title)} · ${i + 1} of ${ordered.length}</p>
+  <h3>${esc(s.title)}</h3>
+  ${s.from ? `<p class="cfrom"><b>How you got here:</b> ${esc(s.from)}</p>` : ''}
+  <div class="crow${wide ? ' wide' : ''}">
+    <div class="cshot" style="width:${s.width * k}mm;height:${s.height * k}mm"><img src="${s.image}">${boxes}</div>
+    <ol class="citems">${items}</ol>
+  </div>
+  ${note}
+  <footer>${esc(meta.footer)}</footer>
+</section>`;
+};
+
+let body = '';
+if (meta.compact) body = ordered.map(compactStep).join('');
+else {
+  body = cover;
+  for (const p of meta.parts) {
+    body += divider(p);
+    for (const s of ordered.filter((x) => x.part === p.id)) body += step(s);
+  }
 }
 
 const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(meta.title)}</title><style>
@@ -79,6 +104,22 @@ body { margin: 0; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; c
 .items.two { column-count: 2; column-gap: 10mm; }
 .items li { display: flex; gap: 2.4mm; align-items: flex-start; margin: 0 0 2mm; break-inside: avoid; }
 footer { position: absolute; left: 12mm; bottom: 6mm; font-size: 7.5pt; color: #94a3b8; }
+.compact { padding: 6mm 12mm 14mm; }
+.compact .ctop { margin: 0; font-size: 8.5pt; color: #4f46e5; font-weight: 600; }
+.compact h3 { margin: 1mm 0 0; font-size: 16pt; }
+.cfrom { margin: 1.2mm 0 4mm; font-size: 9pt; color: #475569; }
+.cfrom b { color: #4f46e5; font-weight: 600; }
+.crow { display: flex; gap: 8mm; align-items: flex-start; }
+.crow.wide { flex-direction: column; gap: 4mm; }
+.cshot { position: relative; flex: 0 0 auto; border: 0.3mm solid #cbd5e1; border-radius: 2mm; background: #fff; }
+.cshot img { width: 100%; height: 100%; display: block; border-radius: 2mm; }
+.citems { flex: 1; margin: 0; padding: 0; list-style: none; font-size: 9.5pt; line-height: 1.36; color: #334155; }
+.crow.wide .citems { column-count: 2; column-gap: 10mm; }
+.citems li { display: flex; gap: 2.4mm; align-items: flex-start; margin: 0 0 2.4mm; break-inside: avoid; }
+.cnote { margin-top: 4mm; background: #f5f3ff; border-radius: 2mm; padding: 3mm 5mm; }
+.cnote h4 { margin: 0 0 1.6mm; font-size: 10.5pt; color: #4338ca; }
+.cnote ul { margin: 0; padding-left: 4.5mm; column-count: 2; column-gap: 9mm; font-size: 9pt; line-height: 1.38; color: #1e293b; }
+.cnote li { margin: 0 0 1.4mm; break-inside: avoid; }
 </style></head><body>${body}</body></html>`;
 
 const htmlPath = path.join(dir, 'guide.html');

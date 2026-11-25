@@ -20,8 +20,11 @@ export interface Mark {
   also?: Locator;
   pad?: number;
 }
-export interface Shot { part: string; title: string; from?: string; image: string; width: number; height: number; marks: { n: number; x: number; y: number; w: number; h: number }[]; items: string[] }
-export interface GuideMeta { file: string; title: string; subtitle: string; sample: string; footer: string; parts: { id: string; title: string; lead: string }[] }
+/** A box beside the picture for what the screen does not show: how a figure is worked out, the checks behind it. */
+export interface Note { title: string; lines: string[] }
+export interface Shot { part: string; title: string; from?: string; image: string; width: number; height: number; marks: { n: number; x: number; y: number; w: number; h: number }[]; items: string[]; note?: Note }
+/** `compact`: no cover and no part pages, one page per screen with its note underneath (a short team brief). */
+export interface GuideMeta { file: string; title: string; subtitle: string; sample: string; footer: string; parts: { id: string; title: string; lead: string }[]; compact?: boolean }
 
 export const CARD = '[class*="rounded-xl"],[class*="rounded-2xl"]';
 export const BANNER = '[class*="rounded-lg"],[class*="rounded-xl"]';
@@ -62,12 +65,20 @@ export async function openGuide(outDir: string, meta: GuideMeta) {
    * header); without it the page is at its top. `full` keeps the left menu in the picture.
    */
   /** `from` says how this page was reached: the click, and the page it was on. Every page has one. */
-  async function cap(o: { part: string; title: string; from: string; marks: Mark[]; scrollTo?: Locator; top?: number; full?: boolean; settle?: number }): Promise<void> {
+  /** `area` crops the picture to that element (plus `areaPad` px) instead of the whole window. */
+  async function cap(o: { part: string; title: string; from: string; marks: Mark[]; note?: Note; area?: Locator; areaPad?: number; scrollTo?: Locator; top?: number; full?: boolean; settle?: number }): Promise<void> {
     await dismissBanner(page);
     if (o.scrollTo) await o.scrollTo.first().evaluate((el, top) => window.scrollBy(0, el.getBoundingClientRect().top - top), o.top ?? 104);
     else await page.evaluate(() => window.scrollTo(0, 0));
     await sleep(o.settle ?? 900);
-    const clip = o.full ? { x: 0, y: 0, width: 1440, height: 900 } : { x: NAV_W, y: 0, width: 1440 - NAV_W, height: 900 };
+    let clip = o.full ? { x: 0, y: 0, width: 1440, height: 900 } : { x: NAV_W, y: 0, width: 1440 - NAV_W, height: 900 };
+    if (o.area) {
+      const b = await o.area.first().boundingBox();
+      if (b) {
+        const p = o.areaPad ?? 10, x = Math.max(0, Math.floor(b.x - p)), y = Math.max(0, Math.floor(b.y - p));
+        clip = { x, y, width: Math.min(1440 - x, Math.ceil(b.width + 2 * p)), height: Math.min(900 - y, Math.ceil(b.height + 2 * p)) };
+      }
+    }
     const marks: Shot['marks'] = [];
     const items: string[] = [];
     // A box that cannot be found or falls off the picture is reported, not fatal: one run lists every miss.
@@ -91,7 +102,7 @@ export async function openGuide(outDir: string, meta: GuideMeta) {
     }
     const image = `${String(++n).padStart(2, '0')}.jpg`;
     await page.screenshot({ path: `${outDir}/${image}`, clip, type: 'jpeg', quality: 88 });
-    shots.push({ part: o.part, title: o.title, from: o.from, image, width: clip.width, height: clip.height, marks, items });
+    shots.push({ part: o.part, title: o.title, from: o.from, image, width: clip.width, height: clip.height, marks, items, ...(o.note ? { note: o.note } : {}) });
     writeFileSync(`${outDir}/manifest.json`, JSON.stringify({ meta, shots }, null, 2));
     console.log('captured', image, o.part, o.title);
   }
