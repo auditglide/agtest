@@ -1,5 +1,5 @@
 /**
- * Team brief · Advance receipts, four pages: the advances in the GSTR-1, the advances page, using an advance and
+ * Team brief · Advance receipts, five pages: getting there, the advances in the GSTR-1, the advances page, using an advance and
  * the checks, and the year (GSTR-9 Table 4F). Captured from DEV, not the demo seed.
  * Sample: Gupta Sunrise Exports Pvt Ltd, October 2026. Two advances from Zoho Books received in September
  * (₹50,000 at 18% Maharashtra, ₹10,000 at 12% Karnataka) and one typed (₹10,000 at 18% Delhi); in October
@@ -43,14 +43,34 @@ await page.fill('input[type="password"]', login.PASSWORD!);
 await page.keyboard.press('Enter');
 await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 30_000 });
 
+// ── 0 · Getting there ────────────────────────────────────────────────────────────────────────────────────
+await go(`/clients/${GUPTA}`);
+const fileGstr1 = page.getByTestId(`client-return-${OCT_CASE}`);
+await fileGstr1.waitFor({ timeout: 60_000 }); await sleep(1500);
+await cap({ part: 'A', title: 'Getting to the advances', full: true,
+  from: 'Click Clients in the left menu, under Clients & Billing, then the client: here Gupta Sunrise Exports Pvt Ltd.',
+  marks: [
+    { at: page.getByTestId('nav-clients'), text: 'Clients: the firm\'s clients. Click the client to open its page.', pad: 4 },
+    { at: page.getByText('Gupta Sunrise Exports Pvt Ltd', { exact: true }).nth(1), text: 'The client\'s page, with its open returns at the top.' },
+    { at: fileGstr1, text: 'Click File GSTR-1 · Oct 2026. The month\'s GSTR-1 opens; the Advances box is at the foot of step 4, Fix gaps (next page).' },
+  ],
+  note: { title: 'Every way into the advances page', lines: [
+    'From the client: Clients, the client, File GSTR-1 for the month, then Link by hand on the advances page at the foot of the Advances box.',
+    'From the case: the client\'s GSTR-1 case for the month, Start on GSTR-1 Preparation, then the same link.',
+    'From Sales vs GSTR-1: Carried into a later return. Pick the client and month at the top of the page.',
+    'From the notification when the client uploads an advance register asked for with Ask the client: it opens the page for that client and month.',
+    'There is no entry for it in the left menu.',
+  ] } });
+
 // ── 1 · The GSTR-1 ───────────────────────────────────────────────────────────────────────────────────────
-await go(`/cases/${OCT_CASE}/gstr1`);
+await fileGstr1.click();
+await page.waitForURL(/\/gstr1/);
 const panel = page.getByTestId('advances-panel');
 await panel.waitFor({ timeout: 60_000 }); await sleep(1500);
 const suggestions = panel.getByTestId('adv-suggestion');
 const linked = panel.getByTestId('adv-linked');
 await cap({ part: 'A', title: 'Advances in the GSTR-1', area: panel, scrollTo: panel, top: 70,
-  from: 'Open the client\'s GSTR-1 case for Oct 2026 and click Start on GSTR-1 Preparation. The Advances box is at the foot of step 4, Fix gaps.',
+  from: 'Clicked File GSTR-1 · Oct 2026 on the client\'s page (previous page). The Advances box is at the foot of step 4, Fix gaps.',
   marks: [
     { at: panel.getByTestId('adv-11a'), also: panel.getByTestId('adv-11b'), text: '11A and 11B this return carries. They go into the JSON and the offline-tool workbook when the return is approved.', pad: 6 },
     { at: panel.getByText(/comes out at/), text: 'Red stops approval. Here October\'s ₹5,000 refund is more than October\'s advances for Karnataka 12%, so that 11A row is negative.' },
@@ -75,7 +95,7 @@ const ledger = page.getByTestId('advances-ledger');
 await ledger.getByTestId('adv-row-1').waitFor({ timeout: 60_000 }); await sleep(1500);
 const row1 = ledger.getByTestId('adv-row-1');
 await cap({ part: 'A', title: 'The advances page', area: ledger, scrollTo: ledger, top: 96,
-  from: 'Clicked Link by hand on the advances page, at the foot of the Advances box (page 1). Carried into a later return on Sales vs GSTR-1 opens it too.',
+  from: 'Clicked Link by hand on the advances page, at the foot of the Advances box (previous page). Carried into a later return on Sales vs GSTR-1 opens it too.',
   marks: [
     { at: btnOf(page, 'Import register'), also: btnOf(page, 'Ask the client'), text: 'Import register reads the client\'s Excel register from their documents. Ask the client sends a Document Request for it; accepting the upload imports it.' },
     { at: ledger.getByText(/^11A · /), also: ledger.getByText(/^11B · /), closest: '.ml-auto', text: 'This month\'s 11A and 11B: the same figures as in the GSTR-1.' },
