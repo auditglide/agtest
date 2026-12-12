@@ -296,12 +296,10 @@ await cap({ part: 'F', title: 'Offset and pay',
   marks: [
     { at: text(/Cash shortfall ₹5,000/), closest: BANNER, text: 'Cash still to find: ₹5,000. Filing opens when it is 0.' },
     { at: text('6.1 · ITC utilisation', true), closest: CARD, text: '6.1: tax paid through credit, head by head. The boxes can be changed by hand.' },
-    { at: btn('Optimise offsets'), also: btn('Reset'), text: 'Optimise offsets fills the grid to use credit before cash. Reset puts it back after a hand change.' },
-    { at: text(/^Rule 86B$/), closest: CARD, text: 'Rule 86B: click Applies or Exempt, for a month above ₹50 lakh taxable value.' },
+    { at: page.getByTestId('credit-available'), text: 'Credit available, and what is left after the offset. A grid changed by hand gets a Reset button.' },
     { at: text(/Challan · PMT-06/), closest: CARD, text: 'Challan PMT-06: the deposit still needed, by head. ₹5,000 IGST here.' },
     { at: btn('Pay on the GST portal'), text: 'Click Pay on the GST portal: the portal\'s payment page opens in a new tab. Create and pay the challan there.' },
-    { at: btn('Refresh ledgers'), text: 'Back here, click Refresh ledgers to read the cash ledger again.' },
-    { at: text(/^Ledgers$/), closest: CARD, text: 'Ledger balances as last read, with the time.' },
+    { at: btn('Refresh ledgers'), also: page.getByTestId('ledgers-read-at'), text: 'Back here, click Refresh ledgers to read the cash ledger again. Under it: when the ledgers were last read.' },
   ] });
 const row = (t: string) => page.locator('tr', { hasText: t }).first();
 await cap({ part: 'F', title: 'Paid in cash', scrollTo: text('6.2 · Paid in cash', true), top: 110,
@@ -311,7 +309,7 @@ await cap({ part: 'F', title: 'Paid in cash', scrollTo: text('6.2 · Paid in cas
     { at: row('Other than RCM, from the grid'), text: 'Cash needed for tax: ₹10,000.' },
     { at: row('Cash ledger balance, tax'), text: 'Already in the cash ledger: ₹5,000.' },
     { at: row('Short on tax'), text: 'To deposit: ₹5,000.' },
-    { at: row('Interest, additional (self-assessed)'), text: 'Interest the firm adds over the portal\'s own 5.1 figure: type it by head, then click Save.' },
+    { at: page.getByRole('button', { name: 'Add interest' }), text: 'Add interest: opens the interest and late-fee rows, to add interest over the portal\'s own 5.1. They show by themselves when there is a figure.' },
     { at: row('Shortfall, all heads'), text: 'Total still to deposit, all heads.' },
   ] });
 
@@ -322,8 +320,7 @@ await cap({ part: 'F', title: 'After the deposit',
   from: 'Pay the ₹5,000 challan on the GST portal in the tab Pay on the GST portal opened, come back to this tab and click Refresh ledgers.',
   marks: [
     { at: text(/Cash shortfall is 0/), closest: BANNER, text: 'Cash shortfall is 0.' },
-    { at: text(/Challan · PMT-06/), closest: CARD, text: 'Nothing to pay: the cash ledger covers the liability.' },
-    { at: text(/^Ledgers$/), closest: CARD, text: 'The cash ledger now holds ₹10,000.' },
+    { at: text(/Challan · PMT-06/), closest: CARD, text: 'Nothing to pay: the cash ledger now holds ₹10,000 and covers the liability.' },
     { at: strip, wide: 900, text: 'Offset and pay is ticked.' },
     { at: btn(/Next · File/), text: 'Click Next · File.' },
   ] });
