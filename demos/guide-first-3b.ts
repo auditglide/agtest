@@ -47,7 +47,7 @@ export const meta: GuideMeta = {
         'No authorised signatory PAN on the client.',
       ] },
       { heading: 'Warning only', tone: 'warn', lines: [
-        'IMS not confirmed, done on the portal but the new 2B not read, or not saved on the portal.',
+        'IMS not read, decisions made here not saved on the portal, or records rejected or kept pending in IMS still in the 2B (recompute it).',
         'Reverse-charge purchases not confirmed.',
         'Table 5 (exempt, nil-rated, non-GST) not confirmed.',
         'Credit or debit notes not split between exports and SEZ.',
@@ -129,10 +129,10 @@ await cap({ part: 'B', title: 'Settle each open line', scrollTo: text('Upstream 
   from: 'Same screen, scrolled to the Upstream work card.',
   marks: [
     { at: lineName('GSTR-1'), wide: 760, text: 'GSTR-1: filed, as shown on the portal. AuditGlide reads the filing status and the filed GSTR-1 from the portal the first time this screen opens, then uses that copy; the time it was read is on the line.' },
-    { at: btn('No IMS changes'), also: btn('Done on the portal'), text: 'IMS: click one of the two buttons. No IMS changes if nothing was accepted, rejected or kept pending this month. Done on the portal if it was; the line then waits for the regenerated 2B. Left open, it is a warning, not a block.' },
+    { at: lineName('IMS for the month'), wide: 760, text: 'IMS: nothing to click. Start filing reads IMS and compares it with the 2B. If a record rejected or kept pending is still in the 2B, the line says to recompute GSTR-2B on the portal. A warning, never a block.' },
     { at: lineName('GSTR-2B'), wide: 760, text: 'GSTR-2B: read, with ₹30,000 of credit.' },
-    { at: lineButton('Credit decision on each purchase', 'View'), text: 'One purchase has no credit decision. Click View to decide it in ITC Position.' },
-    { at: lineButton('Reverse-charge purchases', 'Confirm'), text: 'Reverse-charge purchases: click Confirm. If the zeros from the books are wrong, type the real figures in the window that opens. Left open, it is a warning.' },
+    { at: lineButton('Credit decision on each purchase', 'View'), text: 'Credit decision: claim, hold for later, or never available, for each purchase. Every new month starts with our suggestion on each, and Table 4 is their sum. Click View to check them in ITC Position.' },
+    { at: lineButton('Reverse-charge purchases', 'Confirm'), text: 'Reverse charge: from the client\'s books, because purchases from unregistered suppliers and imports of services are not on the portal. Click Confirm, and type the real figures if the books missed one. Left open, it is a warning.' },
     { at: lineName('Credit and cash ledgers'), wide: 760, text: 'The credit and cash ledgers, read from the portal. The offset and the challan use them.' },
   ] });
 
@@ -173,25 +173,23 @@ await cap({ part: 'B', title: 'Back on the GSTR-3B screen',
   from: 'Click Back to GSTR-3B on ITC Position (previous page).',
   marks: [
     { at: lineName('Credit decision on each purchase'), wide: 760, text: 'The credit decision line is ticked.' },
-    { at: btn('No IMS changes'), also: btn('Done on the portal'), text: 'Click No IMS changes: no IMS action was taken this month.' },
     { at: lineButton('Reverse-charge purchases', 'Confirm'), text: 'Then click Confirm on the reverse-charge line.' },
   ] });
 
-await btn('No IMS changes').click(); await sleep(2500);
 await lineButton('Reverse-charge purchases', 'Confirm').click(); await text('Confirm reverse-charge purchases', true).waitFor(); await sleep(1200);
 const dialog = page.getByRole('dialog');
 await cap({ part: 'B', title: 'Confirm reverse-charge purchases',
-  from: 'After No IMS changes, click Confirm on the "Reverse-charge purchases" line of the GSTR-3B screen. This window opens.',
+  from: 'Click Confirm on the "Reverse-charge purchases" line of the GSTR-3B screen. This window opens.',
   marks: [
     { at: dialog.getByText('Confirm reverse-charge purchases', { exact: true }), also: dialog.getByText(/Your books show/), text: 'Used in 3.1(d) and 4(A)(3). The books show none this month.' },
     { at: dialog.getByText('Taxable value', { exact: true }), also: dialog.getByText(/^Total tax/), text: 'Taxable value and tax by head. Leave the zeros, or type the real figures if the books missed a purchase.' },
     { at: dialog.getByRole('button', { name: 'Confirm' }), text: 'Click Confirm.' },
   ] });
 await dialog.getByRole('button', { name: 'Confirm' }).click(); await sleep(2500);
-await cap({ part: 'B', title: 'Every line settled',
+await cap({ part: 'B', title: 'Lines settled',
   from: 'Back on the GSTR-3B screen after Confirm in the window.',
   marks: [
-    { at: text('Upstream work', true), closest: CARD, text: 'Every line is ticked: IMS shows No IMS changes, reverse charge shows Confirmed as nil.' },
+    { at: text('Upstream work', true), closest: CARD, text: 'Credit decisions and reverse charge are ticked. IMS reads Not read until Start filing reads it.' },
     { at: btn(/Start filing/), text: 'Click Start filing.' },
   ] });
 
