@@ -131,7 +131,7 @@ await cap({ part: 'B', title: 'Settle each open line', scrollTo: text('Upstream 
     { at: lineName('GSTR-1'), wide: 760, text: 'GSTR-1: filed, as shown on the portal. AuditGlide reads the filing status and the filed GSTR-1 from the portal the first time this screen opens, then uses that copy; the time it was read is on the line.' },
     { at: lineName('IMS for the month'), wide: 760, text: 'IMS: nothing to click. Start filing reads IMS and compares it with the 2B. If a record rejected or kept pending is still in the 2B, the line says to recompute GSTR-2B on the portal. A warning, never a block.' },
     { at: lineName('GSTR-2B'), wide: 760, text: 'GSTR-2B: read, with ₹30,000 of credit.' },
-    { at: lineButton('Credit decision on each purchase', 'View'), text: 'Credit decision: claim, hold for later, or never available, for each purchase. Every new month starts with our suggestion on each, and Table 4 is their sum. Click View to check them in ITC Position.' },
+    { at: lineButton('Credit decision on each purchase', 'View'), text: 'Credit decision on each purchase: a bill in the 2B and the books is claimed by default, so this line is ticked. Only the exceptions (not in the 2B, s.17(5), time-barred, unpaid past 180 days) need a look. Click View to see them in ITC Position.' },
     { at: lineButton('Reverse-charge purchases', 'Confirm'), text: 'Reverse charge: from the client\'s books, because purchases from unregistered suppliers and imports of services are not on the portal. Click Confirm, and type the real figures if the books missed one. Left open, it is a warning.' },
     { at: lineName('Credit and cash ledgers'), wide: 760, text: 'The credit and cash ledgers, read from the portal. The offset and the challan use them.' },
   ] });
@@ -144,35 +144,27 @@ await cap({ part: 'B', title: 'ITC Position: the month\'s credit',
     { at: page.getByRole('link', { name: 'Back to GSTR-3B' }), text: 'Back to GSTR-3B returns to the GSTR-3B screen.' },
     { at: text(/^Ambar Foods Pvt Ltd ·/), also: page.getByRole('combobox').first(), text: 'The client and the month, already chosen.' },
     { at: text(/^ITC as per 2B$/i), closest: CARD, text: 'The month\'s 2B: ordinary credit, imports and ISD.' },
-    { at: text(/^Open actions$/i), closest: CARD, text: 'Purchases with no decision yet: 1 here.' },
+    { at: text(/^Open actions$/i), closest: CARD, text: 'Purchases that need a look: none here. A bill in the 2B and the books is claimed by default.' },
     { at: text('Table 4 as it will go into GSTR-3B', true), closest: CARD, text: 'Table 4, summed from the decision on each purchase. Nothing here is typed.' },
     { at: text('Checks the portal will make', true), closest: CARD, text: 'The checks the portal makes on Table 4, run here first.' },
   ] });
 
 await pick(page, 'HP/1042'); await sleep(800);
-await cap({ part: 'B', title: 'ITC Position: decide each purchase', scrollTo: text('Invoices', true), top: 130,
-  from: 'Same page, scrolled down to Invoices.',
+await cap({ part: 'B', title: 'ITC Position: the decisions', scrollTo: text('Invoices', true), top: 130,
+  from: 'Same page, scrolled down to Invoices, with the purchase ticked.',
   marks: [
-    { at: page.locator('tr', { hasText: 'HP/1042' }), text: 'Tick the purchase. Here: Hari Packaging, HP/1042, ₹30,000.' },
-    { at: page.getByRole('button', { name: 'Claim', exact: true }), also: page.getByRole('button', { name: 'Never available', exact: true }), text: 'The decision for every ticked purchase. Click Claim here.' },
-    { at: text('suggested', true), closest: 'td', text: 'Our suggestion, until a decision is made.' },
-    { at: page.getByLabel('Reason'), text: 'The reason, for a credit given back for now or for good.' },
+    { at: page.locator('tr', { hasText: 'HP/1042' }), text: 'Tick a purchase to change its decision. Here: Hari Packaging, HP/1042, ₹30,000, claimed as suggested.' },
+    { at: page.getByRole('button', { name: 'Claim', exact: true }), also: page.getByRole('button', { name: 'Ineligible', exact: true }), text: 'Claim: 4(A). Pending: not this month. Reverse: 4(B)(2), can be reclaimed. Disallow: 4(B)(1). Reclaim: 4(D)(1). Ineligible: 4(D)(2). Nothing to click here.' },
+    { at: page.getByLabel('Reason'), text: 'For Reverse, Disallow or Ineligible: pick the reason first, then click the button.' },
+    { at: text('suggested', true), closest: 'td', text: '"suggested": our default, until somebody picks a decision.' },
     { at: text('Only those needing a look', true), pad: 4, text: 'Tick to show only the purchases that need a look.' },
-  ] });
-await page.getByRole('button', { name: 'Claim', exact: true }).first().click(); await settle(page, 2500);
-await cap({ part: 'B', title: 'ITC Position: decided',
-  from: 'Same page, after Claim.',
-  marks: [
-    { at: text(/1 of 1 decided/), text: 'Every purchase decided.' },
-    { at: text(/^Open actions$/i), closest: CARD, text: 'No open actions.' },
-    { at: page.getByRole('link', { name: 'Back to GSTR-3B' }), text: 'Click Back to GSTR-3B.' },
   ] });
 
 await page.getByRole('link', { name: 'Back to GSTR-3B' }).click(); await btn(/Start filing/).waitFor({ timeout: 90_000 }); await sleep(1500);
 await cap({ part: 'B', title: 'Back on the GSTR-3B screen',
-  from: 'Click Back to GSTR-3B on ITC Position (previous page).',
+  from: 'Scroll up and click Back to GSTR-3B at the top of ITC Position (previous page).',
   marks: [
-    { at: lineName('Credit decision on each purchase'), wide: 760, text: 'The credit decision line is ticked.' },
+    { at: lineName('Credit decision on each purchase'), wide: 760, text: 'The credit decision line is ticked: nothing needs a look.' },
     { at: lineButton('Reverse-charge purchases', 'Confirm'), text: 'Then click Confirm on the reverse-charge line.' },
   ] });
 
@@ -207,7 +199,7 @@ await cap({ part: 'B', title: 'Start filing: if the Portal Connector is off', ar
   ] });
 demoData('connector 6 0');
 await dlg.getByRole('button', { name: 'Try again' }).click();
-await dlg.locator('li[data-state="waiting"]').first().waitFor({ timeout: 60_000 }); await sleep(900);
+await dlg.locator('li[data-state="waiting"]').first().waitFor({ timeout: 60_000 }).catch(async (e) => { await page.screenshot({ path: `${process.env.GUIDE_OUT}/FAILED.png` }); throw e; }); await sleep(900);
 await cap({ part: 'B', title: 'Start filing: reading the portal', area: dlg, areaPad: 14,
   from: 'With the office computer switched on, click Try again in the same window.',
   marks: [
