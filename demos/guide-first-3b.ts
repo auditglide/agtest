@@ -20,12 +20,12 @@ export const meta: GuideMeta = {
   footer: 'Filing GSTR-3B in AuditGlide · screen guide',
   parts: [
     { id: 'A', title: 'Sign in and open the case', lead: 'From the sign-in page to the month\'s GSTR-3B screen.' },
-    { id: 'B', title: 'Before filing: the lines the return is built from', lead: 'GSTR-1, GSTR-2B, the credit decision on each purchase, IMS, reverse charge and the ledgers. Only GSTR-1, 2B, ITC Position and the ledgers have to be read; IMS and reverse charge are warnings. The first Start filing reads the portal for anything missing.' },
-    { id: 'C', title: 'Step 1 · Outward supplies', lead: 'Table 3.1 from the filed GSTR-1 and 1A, and Table 5.' },
-    { id: 'D', title: 'Step 2 · Eligible ITC', lead: 'Table 4, summed from the credit decision on each purchase.' },
-    { id: 'E', title: 'Step 3 · Review', lead: 'What will be saved against the portal\'s auto-draft. The sign-off is optional.' },
-    { id: 'F', title: 'Step 4 · Offset and pay', lead: 'Credit is set off first. A cash shortfall is paid by challan on the GST portal, then the ledgers are read again.' },
-    { id: 'G', title: 'Step 5 · File on the portal', lead: 'Save, pay and settle, confirm the breakup, and file with the code the authorised signatory receives.' },
+    { id: 'B', title: 'Step 1 · Data', lead: 'What the return is built from: the portal and the purchase register. Read the portal brings it up to date in one go.' },
+    { id: 'C', title: 'Step 2 · Outward supplies', lead: 'Table 3.1 from the filed GSTR-1 and 1A, reverse charge from the books, and Table 5.' },
+    { id: 'D', title: 'Step 3 · Eligible ITC', lead: 'Table 4, summed from the credit decision on each purchase.' },
+    { id: 'E', title: 'Step 4 · Review', lead: 'What will be saved against the portal\'s auto-draft. The sign-off is optional.' },
+    { id: 'F', title: 'Step 5 · Offset and pay', lead: 'Credit is set off first. A cash shortfall is paid by challan on the GST portal, then the ledgers are read again.' },
+    { id: 'G', title: 'Step 6 · File on the portal', lead: 'Save, pay and settle, confirm the breakup, and file with the code the authorised signatory receives.' },
     { id: 'H', title: 'The filed return', lead: 'The ARN, how the liability was paid, and the PDF for the client.' },
   ],
   rules: {
@@ -72,10 +72,6 @@ const btn = (n: RegExp | string) => btnOf(page, n);
 const text = (t: string | RegExp, exact = false) => page.getByText(t, { exact }).first();
 const fail = async (e: unknown) => { console.error(e); await page.screenshot({ path: `${process.env.GUIDE_OUT}/FAILED.png` }).catch(() => undefined); await finish(); process.exit(1); };
 process.on('unhandledRejection', fail);
-/** A line of the Upstream work card, by its name: the whole row. */
-const upstream = () => page.locator(CARD.split(',')[0]!, { hasText: 'Upstream work' }).last();
-const lineName = (t: string) => upstream().getByText(t, { exact: true }).first();
-const lineButton = (t: string, b: string) => lineName(t).locator(`xpath=ancestor::*[.//button[normalize-space()="${b}"]][1]`).getByRole('button', { name: b }).first();
 
 // ── Part A ───────────────────────────────────────────────────────────────────────────────────────────────
 await page.goto(`${BASE}/login`); await page.getByPlaceholder('you@yourfirm.com').waitFor(); await sleep(800);
@@ -112,33 +108,67 @@ await cap({ part: 'A', title: 'The case and its GSTR-3B card',
     { at: btn('Open'), text: 'Click Open to go to the GSTR-3B screen.' },
   ] });
 
-// ── Part B ───────────────────────────────────────────────────────────────────────────────────────────────
-await openCase(page, c); await sleep(1500);
-await cap({ part: 'B', title: 'The GSTR-3B screen',
-  from: 'Click Open on the case\'s GSTR-3B card (previous page).',
+// ── Part B · Step 1, Data ────────────────────────────────────────────────────────────────────────────────
+await openCase(page, c, /Read the portal|Filed/); await sleep(1500);
+const strip = btn(/Outward/);
+const dataCard = page.getByTestId('data-step');
+const dline = (k: string) => page.getByTestId(`line-${k}`).first();
+await cap({ part: 'B', title: 'Step 1 · Data',
+  from: 'Click Open on the case\'s GSTR-3B card (previous page). The GSTR-3B screen opens on Data.',
   marks: [
-    { at: text(/Period · Due/i), closest: CARD, text: 'The client, the return, the month and its due date.' },
-    { at: btn(/Start filing/), text: 'Start filing reads the GST portal once for this month, then opens the five filing steps. Settle the lines below first.' },
-    { at: btn('Change'), also: text(/Files monthly/), text: 'How the client files. Click Change if the client moved between monthly and quarterly.' },
-    { at: text('Upstream work', true), closest: CARD, text: 'What the return is built from, one line each. A green tick is settled; an amber mark needs action.' },
-    { at: upstream().getByText(/^Used in /).first(), text: '"Used in" names the table of this return the line\'s figures go into. Nothing is sent to the portal from here.' },
-    { at: text('Estimated this month', true), closest: CARD, text: 'The month from what has been read: payable in cash, less the cash ledger, is the deposit still needed. ₹5,000 here.' },
+    { at: strip, wide: 900, text: 'Six steps: Data, then the five filing steps. A step is ticked once it is finished; click any step to open it.' },
+    { at: dataCard.getByText('What this return is built from', { exact: true }), also: dataCard.getByText(/^As held now/), text: 'What the return is built from, as held now: what the nightly read brought in.' },
+    { at: dline('gstr1'), text: 'GSTR-1: filed, as the portal shows it, with when it was read.' },
+    { at: dline('ims'), text: 'IMS: read from the portal and compared with the 2B. Not read yet here.' },
+    { at: dline('gstr2b'), text: 'GSTR-2B: the credit side of the return.' },
+    { at: dline('ledgers'), text: 'The credit and cash ledgers the offset and the challan use.' },
+    { at: btn(/^Read the portal$/), text: 'Click Read the portal to bring everything up to date in one go.' },
+    { at: text('Estimated this month', true), closest: CARD, text: 'The month from what is held: ₹5,000 still to deposit.' },
   ] });
 
-await cap({ part: 'B', title: 'Settle each open line', scrollTo: text('Upstream work', true), top: 100,
-  from: 'Same screen, scrolled to the Upstream work card.',
+await btn(/^Read the portal$/).click();
+const dlg = page.getByRole('dialog');
+const wline = (t: string) => dlg.locator('li', { hasText: t }).first();
+await dlg.getByText(/Not running\./).waitFor({ timeout: 60_000 }); await sleep(900);
+await cap({ part: 'B', title: 'Read the portal: if the Portal Connector is off', area: dlg, areaPad: 14,
+  from: 'Click Read the portal on the Data step (previous page).',
   marks: [
-    { at: lineName('GSTR-1'), wide: 760, text: 'GSTR-1: filed, as shown on the portal. AuditGlide reads the filing status and the filed GSTR-1 from the portal the first time this screen opens, then uses that copy; the time it was read is on the line.' },
-    { at: lineName('IMS for the month'), wide: 760, text: 'IMS: nothing to click. Start filing reads IMS and compares it with the 2B. If a record rejected or kept pending is still in the 2B, the line says to recompute GSTR-2B on the portal. A warning, never a block.' },
-    { at: lineName('GSTR-2B'), wide: 760, text: 'GSTR-2B: read, with ₹30,000 of credit.' },
-    { at: lineButton('Credit decision on each purchase', 'View'), text: 'Credit decision on each purchase: a bill in the 2B and the books is claimed by default, so this line is ticked. Only the exceptions (not in the 2B, s.17(5), time-barred, unpaid past 180 days) need a look. Click View to see them in ITC Position.' },
-    { at: lineButton('Reverse-charge purchases', 'Confirm'), text: 'Reverse charge: from the client\'s books, because purchases from unregistered suppliers and imports of services are not on the portal. Click Confirm, and type the real figures if the books missed one. Left open, it is a warning.' },
-    { at: lineName('Credit and cash ledgers'), wide: 760, text: 'The credit and cash ledgers, read from the portal. The offset and the challan use them.' },
+    { at: wline('Portal Connector'), text: 'Portal Connector: the AuditGlide program on the office computer that reads the GST portal. Not seen for 30 minutes here, so nothing is asked for.' },
+    { at: dlg.getByRole('button', { name: 'Try again' }), text: 'Switch on the office computer, then click Try again.' },
+  ] });
+demoData('connector 6 0');
+await dlg.getByRole('button', { name: 'Try again' }).click();
+await dlg.locator('li[data-state="waiting"]').first().waitFor({ timeout: 60_000 }).catch(async (e) => { await page.screenshot({ path: `${process.env.GUIDE_OUT}/FAILED.png` }); throw e; }); await sleep(900);
+await cap({ part: 'B', title: 'Read the portal: reading', area: dlg, areaPad: 14,
+  from: 'With the office computer switched on, click Try again in the same window.',
+  marks: [
+    { at: wline('Portal Connector'), text: 'Running: the office computer is on.' },
+    { at: dlg.locator('li[data-state="waiting"]').first(), text: 'Asked for now, in one go: the filing status, IMS, the ledgers, and the GSTR-1 and 2B if not already read. About a minute.' },
+    { at: dlg.locator('li[data-state="ok"]').nth(1), text: 'Already read, with the time: not asked for again.' },
+    { at: dlg.getByRole('button', { name: 'Close' }).last(), text: 'Close if you like: the Data step fills in by itself as each line arrives.' },
+  ] });
+demoData('pc 6');
+await dlg.getByRole('button', { name: 'Done', exact: true }).waitFor({ timeout: 60_000 }); await sleep(1200);
+await cap({ part: 'B', title: 'Read the portal: done', area: dlg, areaPad: 14,
+  from: 'Same window, once the office computer has read the portal.',
+  marks: [
+    { at: dlg.getByTestId('prepare-lines'), text: 'Every line read, with the time. A line the portal did not have says so.' },
+    { at: dlg.getByRole('button', { name: 'Done', exact: true }), text: 'Click Done.' },
+  ] });
+await dlg.getByRole('button', { name: 'Done', exact: true }).click();
+await btn(/Read the portal again/).waitFor({ timeout: 60_000 }); await sleep(1500);
+await cap({ part: 'B', title: 'Data, read from the portal',
+  from: 'Click Done in the window (previous page).',
+  marks: [
+    { at: dataCard.getByText(/^Portal read /), text: 'When the portal was read.' },
+    { at: dline('ims'), text: 'IMS matches the 2B: nothing rejected or kept pending is still in it.' },
+    { at: btn(/Read the portal again/), text: 'Read the portal again after the client files, or after a challan is paid.' },
+    { at: btn(/Next · Outward/), text: 'Next · Outward opens step 2. It waits only for a GSTR-1 and a 2B.' },
   ] });
 
 const regCard = page.getByTestId('purchase-register-card');
 await cap({ part: 'B', title: 'The purchase register', scrollTo: regCard, top: 120,
-  from: 'Same GSTR-3B screen, scrolled below Upstream work. Purchase vs 2A/2B shows the same card.',
+  from: 'Same Data step, scrolled down. Purchase vs 2A/2B shows the same card.',
   marks: [
     { at: regCard.getByText(/^Purchase register · /), also: regCard.getByText(/purchases? · /).first(), text: 'The month\'s purchase register: how many purchases, where they came from and when.' },
     { at: regCard.getByText(/^From /), text: 'The file it was imported from. Click View to open it; See the purchases opens Purchase vs 2A/2B for the month.' },
@@ -155,108 +185,38 @@ await cap({ part: 'B', title: 'Adding a purchase the books missed', area: typeIn
     { at: typeIn.getByRole('radiogroup'), text: 'Invoice, credit note or debit note. A credit note is carried as negative.' },
     { at: typeIn.getByText('Supplier GSTIN', { exact: true }), also: typeIn.getByText('Invoice date', { exact: true }), text: 'Supplier, invoice number and date. No GSTIN is allowed only for reverse charge.' },
     { at: typeIn.getByText('Taxable value', { exact: true }), also: typeIn.getByText('Place of supply', { exact: true }), text: 'Taxable value and tax by head.' },
-    { at: typeIn.getByText('Reverse charge', { exact: true }), text: 'Tick for reverse charge: it then counts on the reverse-charge line.' },
+    { at: typeIn.getByText('Reverse charge', { exact: true }), text: 'Tick for reverse charge: it then counts on the reverse-charge line of Outward.' },
     { at: typeIn.getByRole('button', { name: 'Add to the register' }), text: 'Add to the register. ITC Position, the reverse-charge line and Table 4 pick it up. Nothing is added in this guide.' },
   ] });
 await page.keyboard.press('Escape'); await sleep(600);
 
-await lineButton('Credit decision on each purchase', 'View').click();
-await text(/Table 4 as it will go into GSTR-3B/).waitFor({ timeout: 120_000 }); await sleep(2000);
-await cap({ part: 'B', title: 'ITC Position: the month\'s credit',
-  from: 'Close the window, then click View on the "Credit decision on each purchase" line of the GSTR-3B screen (page before last). ITC Position is also in the left menu, under Reconciliation.',
+// ── Part C · Step 2, Outward ─────────────────────────────────────────────────────────────────────────────
+await btn(/Next · Outward/).click(); await btn(/Next · ITC/).waitFor({ timeout: 90_000 }); await sleep(1500);
+const rcmRow = page.getByTestId('line-rcm');
+await cap({ part: 'C', title: 'Step 2 · Outward',
+  from: 'Close the window, then click Next · Outward on Data.',
   marks: [
-    { at: page.getByRole('link', { name: 'Back to GSTR-3B' }), text: 'Back to GSTR-3B returns to the GSTR-3B screen.' },
-    { at: text(/^Ambar Foods Pvt Ltd ·/), also: page.getByRole('combobox').first(), text: 'The client and the month, already chosen.' },
-    { at: text(/^ITC as per 2B$/i), closest: CARD, text: 'The month\'s 2B: ordinary credit, imports and ISD.' },
-    { at: text(/^Open actions$/i), closest: CARD, text: 'Purchases that need a look: none here. A bill in the 2B and the books is claimed by default.' },
-    { at: text('Table 4 as it will go into GSTR-3B', true), closest: CARD, text: 'Table 4, summed from the decision on each purchase. Nothing here is typed.' },
-    { at: text('Checks the portal will make', true), closest: CARD, text: 'The checks the portal makes on Table 4, run here first.' },
+    { at: rcmRow, text: 'Reverse charge, from the client\'s books: purchases from unregistered suppliers and imports of services are not on the portal. Click Confirm.' },
+    { at: text(/Liability agrees with GSTR-1/), closest: BANNER, text: 'Our 3.1 against the filed GSTR-1 and 1A.' },
+    { at: text(/3\.1 · Outward and reverse-charge/), closest: CARD, text: 'Table 3.1. Lines from GSTR-1 and 1A are locked; 3.1(d) comes from the books.' },
+    { at: text(/5 · Exempt, nil-rated/), closest: CARD, text: 'Table 5: type exempt, nil-rated and non-GST purchases, then click Confirm, zeros included.' },
+    { at: text('Need to change an outward figure?', true), closest: CARD, text: 'A wrong outward figure is corrected in GSTR-1A, not here.' },
   ] });
 
-await pick(page, 'HP/1042'); await sleep(800);
-await cap({ part: 'B', title: 'ITC Position: the decisions', scrollTo: text('Invoices', true), top: 130,
-  from: 'Same page, scrolled down to Invoices, with the purchase ticked.',
-  marks: [
-    { at: page.locator('tr', { hasText: 'HP/1042' }), text: 'Tick a purchase to change its decision. Here: Hari Packaging, HP/1042, ₹30,000, claimed as suggested.' },
-    { at: page.getByRole('button', { name: 'Claim', exact: true }), also: page.getByRole('button', { name: 'Ineligible', exact: true }), text: 'Claim: 4(A). Pending: not this month. Reverse: 4(B)(2), can be reclaimed. Disallow: 4(B)(1). Reclaim: 4(D)(1). Ineligible: 4(D)(2). Nothing to click here.' },
-    { at: page.getByLabel('Reason'), text: 'For Reverse, Disallow or Ineligible: pick the reason first, then click the button.' },
-    { at: text('suggested', true), closest: 'td', text: '"suggested": our default, until somebody picks a decision.' },
-    { at: text('Only those needing a look', true), pad: 4, text: 'Tick to show only the purchases that need a look.' },
-  ] });
-
-await page.getByRole('link', { name: 'Back to GSTR-3B' }).click(); await btn(/Start filing/).waitFor({ timeout: 90_000 }); await sleep(1500);
-await cap({ part: 'B', title: 'Back on the GSTR-3B screen',
-  from: 'Scroll up and click Back to GSTR-3B at the top of ITC Position (previous page).',
-  marks: [
-    { at: lineName('Credit decision on each purchase'), wide: 760, text: 'The credit decision line is ticked: nothing needs a look.' },
-    { at: lineButton('Reverse-charge purchases', 'Confirm'), text: 'Then click Confirm on the reverse-charge line.' },
-  ] });
-
-await lineButton('Reverse-charge purchases', 'Confirm').click(); await text('Confirm reverse-charge purchases', true).waitFor(); await sleep(1200);
+await rcmRow.getByRole('button', { name: 'Confirm' }).click(); await text('Confirm reverse-charge purchases', true).waitFor(); await sleep(1200);
 const dialog = page.getByRole('dialog');
-await cap({ part: 'B', title: 'Confirm reverse-charge purchases',
-  from: 'Click Confirm on the "Reverse-charge purchases" line of the GSTR-3B screen. This window opens.',
+await cap({ part: 'C', title: 'Confirm reverse-charge purchases',
+  from: 'Click Confirm on the reverse-charge line of Outward (previous page). This window opens.',
   marks: [
-    { at: dialog.getByText('Confirm reverse-charge purchases', { exact: true }), also: dialog.getByText(/Your books show/), text: 'Used in 3.1(d) and 4(A)(3). The books show none this month.' },
+    { at: dialog.getByText('Confirm reverse-charge purchases', { exact: true }), also: dialog.getByText(/Your books show/), text: 'Used in 3.1(d) and 4(A)(3). Filled in from the purchase register\'s reverse-charge rows: none this month.' },
     { at: dialog.getByText('Taxable value', { exact: true }), also: dialog.getByText(/^Total tax/), text: 'Taxable value and tax by head. Leave the zeros, or type the real figures if the books missed a purchase.' },
     { at: dialog.getByRole('button', { name: 'Confirm' }), text: 'Click Confirm.' },
   ] });
 await dialog.getByRole('button', { name: 'Confirm' }).click(); await sleep(2500);
-await cap({ part: 'B', title: 'Lines settled',
-  from: 'Back on the GSTR-3B screen after Confirm in the window.',
-  marks: [
-    { at: text('Upstream work', true), closest: CARD, text: 'Credit decisions and reverse charge are ticked. IMS reads Not read until Start filing reads it.' },
-    { at: btn(/Start filing/), text: 'Click Start filing.' },
-  ] });
 
-// ── Part C, with Part G's "not ready" on the way ─────────────────────────────────────────────────────────
-await btn(/Start filing/).click();
-const dlg = page.getByRole('dialog');
-const dline = (t: string) => dlg.locator('li', { hasText: t }).first();
-await dlg.getByText(/Not running\./).waitFor({ timeout: 60_000 }); await sleep(900);
-await cap({ part: 'B', title: 'Start filing: if the Portal Connector is off', area: dlg, areaPad: 14,
-  from: 'Click Start filing on the GSTR-3B screen (previous page). This window opens the first time only.',
-  marks: [
-    { at: dline('Portal Connector'), text: 'Portal Connector: the AuditGlide program on the office computer that reads the GST portal. Not seen for 30 minutes here, so nothing is asked for.' },
-    { at: dlg.getByRole('button', { name: 'Try again' }), text: 'Switch on the office computer, then click Try again.' },
-    { at: dlg.getByRole('button', { name: /Continue with what is read/ }), text: 'Or click Continue with what is read: the steps open with what AuditGlide already holds.' },
-  ] });
-demoData('connector 6 0');
-await dlg.getByRole('button', { name: 'Try again' }).click();
-await dlg.locator('li[data-state="waiting"]').first().waitFor({ timeout: 60_000 }).catch(async (e) => { await page.screenshot({ path: `${process.env.GUIDE_OUT}/FAILED.png` }); throw e; }); await sleep(900);
-await cap({ part: 'B', title: 'Start filing: reading the portal', area: dlg, areaPad: 14,
-  from: 'With the office computer switched on, click Try again in the same window.',
-  marks: [
-    { at: dline('Portal Connector'), text: 'Running: the office computer is on.' },
-    { at: dlg.locator('li[data-state="waiting"]').first(), text: 'Asked for now, in one go: the filing status, and the GSTR-1, 2B and ledgers if not already read. About a minute.' },
-    { at: dlg.locator('li[data-state="ok"]').nth(1), text: 'Already read, with the time: not asked for again.' },
-    { at: dlg.getByRole('button', { name: /Continue without waiting/ }), text: 'Continue without waiting opens the steps now; what is still coming fills in when it arrives.' },
-  ] });
-demoData('pc 6');
-await dlg.getByRole('button', { name: 'Continue', exact: true }).waitFor({ timeout: 60_000 }); await sleep(1200);
-await cap({ part: 'B', title: 'Start filing: the month is ready', area: dlg, areaPad: 14,
-  from: 'Same window, once the office computer has read the portal.',
-  marks: [
-    { at: dlg.getByTestId('prepare-lines'), text: 'Every line read, with the time. A line the portal did not have says so.' },
-    { at: dlg.getByRole('button', { name: 'Continue', exact: true }), text: 'Click Continue. From now on Start filing reads Continue filing and opens the steps directly.' },
-  ] });
-await dlg.getByRole('button', { name: 'Continue', exact: true }).click(); await btn(/Next · ITC/).waitFor({ timeout: 90_000 }); await sleep(1500);
-const strip = btn(/Outward/);
-await cap({ part: 'C', title: 'Outward supplies',
-  from: 'Click Continue in the window (previous page). Step 1 opens.',
-  marks: [
-    { at: strip, wide: 900, text: 'The five steps. A step is ticked once it is finished; click any step to open it.' },
-    { at: text(/Liability agrees with GSTR-1/), closest: BANNER, text: 'Our 3.1 against the filed GSTR-1 and 1A.' },
-    { at: text(/3\.1 · Outward and reverse-charge/), closest: CARD, text: 'Table 3.1. Lines from GSTR-1 and 1A are locked; 3.1(d) comes from the books.' },
-    { at: text('What 3.1(a) is made of', true), closest: CARD, text: '3.1(a) by GSTR-1 section. The total matches 3.1(a): difference 0.' },
-    { at: text(/5 · Exempt, nil-rated/), closest: CARD, text: 'Table 5: type exempt, nil-rated and non-GST purchases, then click Confirm, zeros included.' },
-    { at: text('Need to change an outward figure?', true), closest: CARD, text: 'A wrong outward figure is corrected in GSTR-1A, not here.' },
-    { at: btn(/Next · ITC/), text: 'Next · ITC opens step 2.' },
-  ] });
-
-await btn(/5 File/).click(); await text(/Not ready to file/).waitFor({ timeout: 90_000 }); await sleep(1200);
+await btn(/6 File/).click(); await text(/Not ready to file/).waitFor({ timeout: 90_000 }); await sleep(1200);
 await cap({ part: 'C', title: 'If File is opened too early',
-  from: 'Click 5 File on the step strip before the earlier steps are finished.',
+  from: 'Click 6 File on the step strip before the earlier steps are finished.',
   marks: [
     { at: text(/Not ready to file/), closest: BANNER, text: 'Not ready to file: what blocks filing. Here, the cash shortfall of ₹5,000.' },
     { at: btn(/Go to Offset/), text: 'Click Go to Offset to clear it.' },
@@ -267,32 +227,54 @@ await cap({ part: 'C', title: 'If File is opened too early',
 
 await page.getByTestId('gate-warnings').getByRole('button', { name: /Go to Outward/ }).click(); await btn(/Next · ITC/).waitFor({ timeout: 90_000 }); await sleep(1000);
 await btn(/Confirm, zeros included/).click(); await sleep(2500);
-await cap({ part: 'C', title: 'Table 5 confirmed',
+await cap({ part: 'C', title: 'Outward done',
   from: 'Click Go to Outward on the File step, then Confirm, zeros included on Table 5.',
   marks: [
+    { at: rcmRow, text: 'Reverse charge confirmed as nil.' },
     { at: text(/5 · Exempt, nil-rated/), closest: CARD, text: 'Table 5 confirmed, with the time.' },
     { at: strip, wide: 900, text: 'Outward is ticked.' },
     { at: btn(/Next · ITC/), text: 'Click Next · ITC.' },
   ] });
 
-// ── Part D ───────────────────────────────────────────────────────────────────────────────────────────────
+// ── Part D · Step 3, ITC ─────────────────────────────────────────────────────────────────────────────────
 await btn(/Next · ITC/).click(); await btn(/Next · Review/).waitFor({ timeout: 90_000 }); await sleep(1500);
-await cap({ part: 'D', title: 'Eligible ITC',
+const itcRow = page.getByTestId('line-itc');
+await cap({ part: 'D', title: 'Step 3 · ITC',
   from: 'Click Next · ITC on Outward (previous page).',
   marks: [
+    { at: itcRow, text: 'Credit decision on each purchase: a bill in the 2B and the books is claimed by default. Only the exceptions need a look. Click View to see them in ITC Position.' },
     { at: text('ITC as per 2B', true), closest: CARD, text: 'The month\'s 2B: ordinary credit, imports and ISD.' },
-    { at: text(/RCM ITC · 4A\(3\)/), closest: CARD, text: '4(A)(3): reverse-charge credit, paid in cash through 3.1(d).' },
-    { at: text(/Reversed · 4B/), closest: CARD, text: '4(B): credit given back this month.' },
     { at: text(/Net ITC · 4C/), closest: CARD, text: '4(C): the net credit that goes to the offset.' },
-    { at: text('FY short claim', true), closest: CARD, text: 'Credit in the 2B not claimed so far this financial year.' },
     { at: text('4 · Eligible ITC', true), closest: CARD, text: 'Table 4 from the decision on each purchase. To change a figure, change the decision in ITC Position.' },
     { at: text('Portal will check', true), closest: CARD, text: 'The portal\'s checks on Table 4: 6 of 6 pass.' },
   ] });
+
+await itcRow.getByRole('button', { name: 'View' }).click();
+await text(/Table 4 as it will go into GSTR-3B/).waitFor({ timeout: 120_000 }); await sleep(2000);
+await cap({ part: 'D', title: 'ITC Position: the month\'s credit',
+  from: 'Click View on the credit decision line of the ITC step (previous page). ITC Position is also in the left menu, under Reconciliation.',
+  marks: [
+    { at: page.getByRole('link', { name: 'Back to GSTR-3B' }), text: 'Back to GSTR-3B returns to the ITC step.' },
+    { at: text(/^ITC as per 2B$/i), closest: CARD, text: 'The month\'s 2B: ordinary credit, imports and ISD.' },
+    { at: text(/^Open actions$/i), closest: CARD, text: 'Purchases that need a look: none here.' },
+    { at: text('Table 4 as it will go into GSTR-3B', true), closest: CARD, text: 'Table 4, summed from the decision on each purchase. Nothing here is typed.' },
+  ] });
+
+await pick(page, 'HP/1042'); await sleep(800);
+await cap({ part: 'D', title: 'ITC Position: the decisions', scrollTo: text('Invoices', true), top: 130,
+  from: 'Same page, scrolled down to Invoices, with the purchase ticked.',
+  marks: [
+    { at: page.locator('tr', { hasText: 'HP/1042' }), text: 'Tick a purchase to change its decision. Here: Hari Packaging, HP/1042, ₹30,000, claimed as suggested.' },
+    { at: page.getByRole('button', { name: 'Claim', exact: true }), also: page.getByRole('button', { name: 'Ineligible', exact: true }), text: 'Claim: 4(A). Pending: not this month. Reverse: 4(B)(2), can be reclaimed. Disallow: 4(B)(1). Reclaim: 4(D)(1). Ineligible: 4(D)(2). Nothing to click here.' },
+    { at: page.getByLabel('Reason'), text: 'For Reverse, Disallow or Ineligible: pick the reason first, then click the button.' },
+    { at: text('suggested', true), closest: 'td', text: '"suggested": our default, until somebody picks a decision.' },
+  ] });
+
+await page.getByRole('link', { name: 'Back to GSTR-3B' }).click(); await btn(/Next · Review/).waitFor({ timeout: 90_000 }); await sleep(1500);
 await cap({ part: 'D', title: '2B against credit claimed', scrollTo: text('2B vs ITC claimed', true), top: 140,
-  from: 'Same page, scrolled down.',
+  from: 'Scroll up and click Back to GSTR-3B on ITC Position; the ITC step opens again. Scrolled down here.',
   marks: [
     { at: text('2B vs ITC claimed', true), closest: CARD, text: '2B against credit claimed, month by month and for the year so far.' },
-    { at: text('Change a decision?', true), closest: CARD, text: 'To change a decision, click ITC Position or Purchase vs 2B. Table 4 re-sums when you come back.' },
     { at: btn(/Next · Review/), text: 'Click Next · Review.' },
   ] });
 
