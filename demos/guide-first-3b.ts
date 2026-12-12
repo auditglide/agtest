@@ -136,10 +136,34 @@ await cap({ part: 'B', title: 'Settle each open line', scrollTo: text('Upstream 
     { at: lineName('Credit and cash ledgers'), wide: 760, text: 'The credit and cash ledgers, read from the portal. The offset and the challan use them.' },
   ] });
 
+const regCard = page.getByTestId('purchase-register-card');
+await cap({ part: 'B', title: 'The purchase register', scrollTo: regCard, top: 120,
+  from: 'Same GSTR-3B screen, scrolled below Upstream work. Purchase vs 2A/2B shows the same card.',
+  marks: [
+    { at: regCard.getByText(/^Purchase register · /), also: regCard.getByText(/purchases? · /).first(), text: 'The month\'s purchase register: how many purchases, where they came from and when.' },
+    { at: regCard.getByText(/^From /), text: 'The file it was imported from. Click View to open it; See the purchases opens Purchase vs 2A/2B for the month.' },
+    { at: regCard.getByRole('button', { name: /Import/ }), text: 'Import register reads a new file for the month. Purchases added here stay.' },
+    { at: regCard.getByRole('button', { name: /Upload bills/ }), text: 'Upload bills the books missed, PDF or photo. AI reads each one; check it beside the bill and click Add to the register.' },
+    { at: regCard.getByRole('button', { name: /Type one in/ }), text: 'Type one in: supplier, invoice, amounts, reverse charge. Invoice, credit note or debit note.' },
+  ] });
+
+await regCard.getByRole('button', { name: /Type one in/ }).click(); await page.getByRole('dialog').waitFor(); await sleep(900);
+const typeIn = page.getByRole('dialog');
+await cap({ part: 'B', title: 'Adding a purchase the books missed', area: typeIn, areaPad: 14,
+  from: 'Click Type one in on the Purchase register card (previous page). Upload bills opens the same window, filled in from the bill, with the bill beside it.',
+  marks: [
+    { at: typeIn.getByRole('radiogroup'), text: 'Invoice, credit note or debit note. A credit note is carried as negative.' },
+    { at: typeIn.getByText('Supplier GSTIN', { exact: true }), also: typeIn.getByText('Invoice date', { exact: true }), text: 'Supplier, invoice number and date. No GSTIN is allowed only for reverse charge.' },
+    { at: typeIn.getByText('Taxable value', { exact: true }), also: typeIn.getByText('Place of supply', { exact: true }), text: 'Taxable value and tax by head.' },
+    { at: typeIn.getByText('Reverse charge', { exact: true }), text: 'Tick for reverse charge: it then counts on the reverse-charge line.' },
+    { at: typeIn.getByRole('button', { name: 'Add to the register' }), text: 'Add to the register. ITC Position, the reverse-charge line and Table 4 pick it up. Nothing is added in this guide.' },
+  ] });
+await page.keyboard.press('Escape'); await sleep(600);
+
 await lineButton('Credit decision on each purchase', 'View').click();
 await text(/Table 4 as it will go into GSTR-3B/).waitFor({ timeout: 120_000 }); await sleep(2000);
 await cap({ part: 'B', title: 'ITC Position: the month\'s credit',
-  from: 'Click View on the "Credit decision on each purchase" line of the GSTR-3B screen (previous page). ITC Position is also in the left menu, under Reconciliation.',
+  from: 'Close the window, then click View on the "Credit decision on each purchase" line of the GSTR-3B screen (page before last). ITC Position is also in the left menu, under Reconciliation.',
   marks: [
     { at: page.getByRole('link', { name: 'Back to GSTR-3B' }), text: 'Back to GSTR-3B returns to the GSTR-3B screen.' },
     { at: text(/^Ambar Foods Pvt Ltd ·/), also: page.getByRole('combobox').first(), text: 'The client and the month, already chosen.' },
