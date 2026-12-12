@@ -24,7 +24,9 @@ export interface Mark {
 export interface Note { title: string; lines: string[] }
 export interface Shot { part: string; title: string; from?: string; image: string; width: number; height: number; marks: { n: number; x: number; y: number; w: number; h: number }[]; items: string[]; note?: Note }
 /** `compact`: no cover and no part pages, one page per screen with its note underneath (a short team brief). */
-export interface GuideMeta { file: string; title: string; subtitle: string; sample: string; footer: string; parts: { id: string; title: string; lead: string }[]; compact?: boolean }
+export interface GuideMeta { file: string; title: string; subtitle: string; sample: string; footer: string; parts: { id: string; title: string; lead: string }[]; compact?: boolean; rules?: GuideRules }
+/** A page after the cover listing what blocks and what does not, in columns. */
+export interface GuideRules { title: string; lead: string; columns: { heading: string; tone: 'block' | 'warn' | 'none'; lines: string[] }[] }
 
 export const CARD = '[class*="rounded-xl"],[class*="rounded-2xl"]';
 export const BANNER = '[class*="rounded-lg"],[class*="rounded-xl"]';

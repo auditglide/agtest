@@ -25,6 +25,15 @@ const cover = `<section class="page cover">
   </div>
 </section>`;
 
+const rules = meta.rules ? `<section class="page rules">
+  <div class="rules-in">
+    <h2>${esc(meta.rules.title)}</h2>
+    <p class="lead">${esc(meta.rules.lead)}</p>
+    <div class="rcols">${meta.rules.columns.map((c) => `<div class="rcol ${c.tone}"><h4>${esc(c.heading)}</h4><ul>${c.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>`).join('')}</div>
+  </div>
+  <footer>${esc(meta.footer)}</footer>
+</section>` : '';
+
 const divider = (p: GuideMeta['parts'][number]) => `<section class="page divider">
   <div class="div-in"><p class="pid">Part ${p.id}</p><h2>${esc(p.title)}</h2><p class="lead">${esc(p.lead)}</p></div>
 </section>`;
@@ -65,7 +74,7 @@ const compactStep = (s: Shot, i: number) => {
 let body = '';
 if (meta.compact) body = ordered.map(compactStep).join('');
 else {
-  body = cover;
+  body = cover + rules;
   for (const p of meta.parts) {
     body += divider(p);
     for (const s of ordered.filter((x) => x.part === p.id)) body += step(s);
@@ -85,6 +94,17 @@ body { margin: 0; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; c
 .toc td { padding: 1.6mm 0; }
 .toc .pid { color: #4f46e5; font-weight: 700; width: 24mm; }
 .divider { background: #f5f3ff; }
+.rules-in { position: absolute; left: 14mm; right: 14mm; top: 12mm; }
+.rules h2 { font-size: 20pt; margin: 0 0 2mm; }
+.rules .lead { font-size: 10.5pt; color: #475569; margin: 0 0 6mm; }
+.rcols { display: grid; grid-template-columns: 1.05fr 1.05fr 0.7fr; gap: 6mm; align-items: start; }
+.rcol { border-radius: 2mm; padding: 3.5mm 4.5mm; border: 0.3mm solid #e2e8f0; }
+.rcol h4 { margin: 0 0 2.5mm; font-size: 12pt; }
+.rcol ul { margin: 0; padding-left: 4.5mm; font-size: 9.6pt; line-height: 1.42; color: #1e293b; }
+.rcol li { margin: 0 0 1.6mm; }
+.rcol.block { background: #fff1f2; border-color: #fecdd3; } .rcol.block h4 { color: #be123c; }
+.rcol.warn { background: #fffbeb; border-color: #fde68a; } .rcol.warn h4 { color: #b45309; }
+.rcol.none { background: #f8fafc; } .rcol.none h4 { color: #475569; }
 .div-in { position: absolute; left: 30mm; top: 88mm; right: 30mm; }
 .divider .pid { color: #4f46e5; font-weight: 700; font-size: 13pt; margin: 0 0 2mm; }
 .divider h2 { font-size: 30pt; margin: 0 0 5mm; letter-spacing: -0.3pt; }
