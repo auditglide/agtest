@@ -336,40 +336,40 @@ await btn(/^File through AuditGlide/).click(); await sleep(2500);
 await cap({ part: 'G', title: 'Ready to file',
   from: 'Click Next · File on Offset and pay (previous page).',
   marks: [
-    { at: text('Upload preference', true), closest: CARD, text: 'Click File through AuditGlide: we save, pay and file on the portal, with a code the authorised signatory receives. Or click Download the JSON and file on the portal yourself.' },
+    { at: text('Upload preference', true), closest: CARD, text: 'Click File through AuditGlide: we save, pay and file on the portal, with the client\'s login code and a signing code the authorised signatory receives. Or click Download the JSON and file on the portal yourself.' },
     { at: text('You are filing', true), closest: CARD, text: 'The liability and how it is paid: ₹40,000 from credit, ₹10,000 from cash.' },
     { at: text('Tax liability breakup', true), closest: CARD, text: 'The tax by the period it relates to. All of it is this period here; to add an earlier period, type the month and the heads, then click Add an earlier period.' },
     { at: text('Authorised signatory', true), closest: CARD, text: 'The authorised signatory on record.' },
+    { at: page.getByTestId('client-connected'), text: 'Client connected: the client\'s login code is in. If not, this line has Send code to client, then Code and Connect, as in GSTR-1; the steps wait until then.' },
     { at: text('Four steps on the portal', true), closest: CARD, text: 'The four portal steps, done in order, one button each.' },
     { at: btn('Save on the portal'), text: 'Click Save on the portal: step 1.' },
     { at: text('Nothing sent yet.', true), closest: BANNER, text: 'Where the filing stands.' },
   ] });
 await btn(/Save on the portal/).click(); await text(/Pay and settle/).first().waitFor(); await sleep(6000);
 await btn(/Pay and settle/).click(); await sleep(6000);
-await btn(/Confirm the breakup/).click(); await btn(/Send the code/).waitFor({ timeout: 90_000 }); await sleep(1500);
+await btn(/Confirm the breakup/).click(); await btn(/Send signing code/).waitFor({ timeout: 90_000 }); await sleep(1500);
 await cap({ part: 'G', title: 'Saved, paid and the breakup confirmed',
   from: 'Same page. Click Save on the portal, then Pay and settle, then Confirm the breakup; the button changes after each.',
   marks: [
     { at: text('Save GSTR-3B', true), also: text('Confirm the liability breakup', true), wide: 780, text: 'Each step is ticked with its time once the portal confirms it. Pay and settle sets off the credit and the cash.' },
     { at: text('On the portal', true), also: text('Add an earlier period', true), text: 'The breakup as the portal shows it after payment.' },
-    { at: btn(/Send the code/), text: 'Click Send the code: it goes to the authorised signatory\'s registered mobile and email.' },
-    { at: text(/Ready to file\. Send the code/), closest: BANNER, text: 'Ready to file.' },
+    { at: btn(/Send signing code/), text: 'Click Send signing code: a new code goes to the authorised signatory\'s registered mobile and email, to sign the return.' },
+    { at: text(/Ready to file\. Send signing code/), closest: BANNER, text: 'Ready to file.' },
   ] });
-await btn(/Send the code/).click(); await page.getByLabel('Filing code').waitFor({ timeout: 60_000 }); await sleep(1200);
-await page.getByLabel('Filing code').fill('123456'); await sleep(600);
-await cap({ part: 'G', title: 'File with the code',
-  from: 'Same page, after Send the code.',
+await btn(/Send signing code/).click(); await page.getByLabel('Signing code').waitFor({ timeout: 60_000 }); await sleep(1200);
+await page.getByLabel('Signing code').fill('123456'); await sleep(600);
+await cap({ part: 'G', title: 'File with the signing code',
+  from: 'Same page, after Send signing code.',
   marks: [
-    { at: page.getByLabel('Filing code'), text: 'Type the 6-digit code the signatory received.' },
-    { at: btn(/^File$/), text: 'Click File.' },
-    { at: btn('Send the code again'), text: 'Click Send the code again if the first code expired.' },
-    { at: text(/Waiting for the code/), closest: BANNER, text: 'Waiting for the code.' },
+    { at: page.getByLabel('Signing code'), text: 'Type the signing code the signatory received: the new one, not the client\'s login code.' },
+    { at: btn('File the return'), text: 'Click File the return.' },
+    { at: btn('Send signing code again'), text: 'Click Send signing code again if the first code expired.' },
   ] });
 
 // ── Part H ───────────────────────────────────────────────────────────────────────────────────────────────
-await btn(/^File$/).click(); await text(/GSTR-3B filed/).waitFor({ timeout: 120_000 }); await sleep(2500);
+await btn('File the return').click(); await text(/GSTR-3B filed/).waitFor({ timeout: 120_000 }); await sleep(2500);
 await cap({ part: 'H', title: 'Filed',
-  from: 'Click File with the code typed (previous page). This replaces the steps once the portal returns the ARN.',
+  from: 'Click File the return with the signing code typed (previous page). This replaces the steps once the portal returns the ARN.',
   marks: [
     { at: text(/GSTR-3B filed for/), closest: CARD, text: 'Filed, with the date and the ARN.' },
     { at: text(/Liability discharged/i), also: text(/Negative liability used/i), closest: CARD, text: 'The liability and how it was paid.' },
