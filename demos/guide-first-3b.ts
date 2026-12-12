@@ -23,7 +23,7 @@ export const meta: GuideMeta = {
     { id: 'B', title: 'Step 1 · Data', lead: 'What the return is built from: the portal and the purchase register. Read the portal brings it up to date in one go.' },
     { id: 'C', title: 'Step 2 · Outward supplies', lead: 'Table 3.1 from the filed GSTR-1 and 1A, reverse charge from the books, and Table 5.' },
     { id: 'D', title: 'Step 3 · Eligible ITC', lead: 'Table 4, summed from the credit decision on each purchase.' },
-    { id: 'E', title: 'Step 4 · Review', lead: 'What will be saved against the portal\'s auto-draft. The sign-off is optional.' },
+    { id: 'E', title: 'Step 4 · Review', lead: 'What will be saved against the portal\'s own draft, and the checks that bring a notice after filing.' },
     { id: 'F', title: 'Step 5 · Offset and pay', lead: 'Credit is set off first. A cash shortfall is paid by challan on the GST portal, then the ledgers are read again.' },
     { id: 'G', title: 'Step 6 · File on the portal', lead: 'Save, pay and settle, confirm the breakup, and file with the code the authorised signatory receives.' },
     { id: 'H', title: 'The filed return', lead: 'The ARN, how the liability was paid, and the PDF for the client.' },
@@ -60,8 +60,9 @@ export const meta: GuideMeta = {
         'ITC above the GSTR-2B, and the other credit-decision checks.',
       ] },
       { heading: 'Not asked at all', tone: 'none', lines: [
-        'Review sign-off. Mark reviewed is there for firms that want it.',
-        'Client approval. Record it if the client approved.',
+        'A review sign-off: there is none.',
+        'The client\'s approval: agreed with the client outside AuditGlide.',
+        'Notice risk (DRC-01B, DRC-01C): shown on Review, never a block.',
       ] },
     ],
   },
@@ -280,16 +281,21 @@ await cap({ part: 'D', title: '2B against credit claimed', scrollTo: text('2B vs
 
 // ── Part E ───────────────────────────────────────────────────────────────────────────────────────────────
 await btn(/Next · Review/).click(); await btn(/Next · Offset/).waitFor({ timeout: 90_000 }); await sleep(1500);
-await cap({ part: 'E', title: 'Review',
+await cap({ part: 'E', title: 'Step 4 · Review',
   from: 'Click Next · Review on ITC (previous page).',
   marks: [
-    { at: text(/Differences from portal draft/i), closest: CARD, text: 'Lines that differ from the portal\'s auto-draft.' },
-    { at: text(/Lines over threshold/i), closest: CARD, text: 'Lines that moved more than 25% from last month.' },
-    { at: page.getByText('Notice risk', { exact: true }).nth(1), closest: CARD, text: 'The cross-checks the department runs: GSTR-1 against 3B, credit against 2B.' },
-    { at: text('Upload summary', true), closest: CARD, text: 'The portal\'s auto-draft against what will be saved. "We changed" marks a line we fill differently.' },
-    { at: btn('Mark reviewed'), text: 'Mark reviewed is optional: click it if the firm wants a review on record. Filing does not wait for it.' },
-    { at: btn('WhatsApp'), also: btn('In person'), text: 'Optional: if the client approved, click how: WhatsApp, Email, Phone or In person.' },
+    { at: text(/Differences from portal draft/i), closest: CARD, text: 'How many lines differ from the draft the portal makes itself from the GSTR-1 and 2B.' },
+    { at: page.getByTestId('notice-risk-tile'), text: 'Notice risk: Clear, or how many checks to look at. Click it to see the checks.' },
+    { at: text('Upload summary', true), closest: CARD, text: 'Each line: the portal\'s draft against what we will save. "We changed" marks a line we fill differently, with why.' },
     { at: btn(/Next · Offset/), text: 'Click Next · Offset & pay.' },
+  ] });
+await page.getByTestId('notice-risk-tile').click(); await page.getByTestId('notice-risk-checks').waitFor(); await sleep(800);
+await cap({ part: 'E', title: 'Review: the notice checks', area: [page.getByTestId('notice-risk-tile'), page.getByTestId('notice-risk-checks')], areaPad: 14,
+  from: 'Click the Notice risk tile on Review (previous page). Click it again to hide the checks.',
+  marks: [
+    { at: page.getByTestId('notice-risk-checks').getByText('GSTR-1 and 1A against this 3B', { exact: true }), text: 'Less tax in the 3B than in the GSTR-1 brings a DRC-01B.' },
+    { at: page.getByTestId('notice-risk-checks').getByText('Credit claimed against the 2B', { exact: true }), text: 'More credit than the 2B brings a DRC-01C.' },
+    { at: page.getByTestId('notice-risk-checks').getByText(/Reverse charge paid against/), text: 'Reverse-charge credit claimed against the tax paid on it.' },
   ] });
 // ── Part F ───────────────────────────────────────────────────────────────────────────────────────────────
 await btn(/Next · Offset/).click(); await btn(/Next · File/).waitFor({ timeout: 90_000 }); await sleep(2000);
