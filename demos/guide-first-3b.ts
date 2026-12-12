@@ -235,16 +235,18 @@ await cap({ part: 'D', title: 'Step 3 · ITC',
     { at: text('ITC as per 2B', true), closest: CARD, text: 'The month\'s 2B: ordinary credit, imports and ISD.' },
     { at: text(/Net ITC · 4C/), closest: CARD, text: '4(C): the net credit that goes to the offset.' },
     { at: text('4 · Eligible ITC', true), closest: CARD, text: 'Table 4 from the decision on each purchase. To change a figure, change the decision in ITC Position.' },
-    { at: text(/5 · Exempt, nil-rated/), closest: CARD, text: 'Table 5: type exempt, nil-rated and non-GST purchases, then click Confirm, zeros included.' },
   ] });
 
-await btn(/Confirm, zeros included/).click(); await text(/^Confirmed /).waitFor({ timeout: 30_000 }); await sleep(1200);
-await cap({ part: 'D', title: 'Table 5 confirmed', scrollTo: text(/5 · Exempt, nil-rated/), top: 140,
-  from: 'Click Confirm, zeros included on Table 5 (previous page).',
+const t5 = page.getByTestId('table-5');
+await cap({ part: 'D', title: 'Table 5', scrollTo: t5, top: 140,
+  from: 'Same page, scrolled down below Table 4.',
   marks: [
-    { at: text(/5 · Exempt, nil-rated/), closest: CARD, text: 'Table 5 confirmed, with the time.' },
-    { at: text('Portal will check', true), closest: CARD, text: 'The portal\'s checks on Table 4: 6 of 6 pass.' },
+    { at: t5, text: 'Table 5: exempt, nil-rated, composition and non-GST purchases, inter-State and intra-State, as on the portal.' },
+    { at: t5.getByRole('button', { name: /Confirm, zeros included/ }), text: 'Click Confirm, zeros included. It then says Confirmed, with the time.' },
+    { at: btn(/Next · Review/), text: 'Next · Review comes after a look at ITC Position.' },
   ] });
+await t5.getByRole('button', { name: /Confirm, zeros included/ }).click(); await t5.getByText(/^Confirmed /).waitFor({ timeout: 30_000 }); await sleep(1000);
+await page.evaluate(() => window.scrollTo(0, 0)); await sleep(600);
 
 await itcRow.getByRole('button', { name: 'View' }).click();
 await text(/Table 4 as it will go into GSTR-3B/).waitFor({ timeout: 120_000 }); await sleep(2000);
@@ -268,17 +270,11 @@ await cap({ part: 'D', title: 'ITC Position: the decisions', scrollTo: text('Inv
   ] });
 
 await page.getByRole('link', { name: 'Back to GSTR-3B' }).click(); await btn(/Next · Review/).waitFor({ timeout: 90_000 }); await sleep(1500);
-await cap({ part: 'D', title: '2B against credit claimed', scrollTo: text('2B vs ITC claimed', true), top: 140,
-  from: 'Scroll up and click Back to GSTR-3B on ITC Position; the ITC step opens again. Scrolled down here.',
-  marks: [
-    { at: text('2B vs ITC claimed', true), closest: CARD, text: '2B against credit claimed, month by month and for the year so far.' },
-    { at: btn(/Next · Review/), text: 'Click Next · Review.' },
-  ] });
 
 // ── Part E ───────────────────────────────────────────────────────────────────────────────────────────────
 await btn(/Next · Review/).click(); await btn(/Next · Offset/).waitFor({ timeout: 90_000 }); await sleep(1500);
 await cap({ part: 'E', title: 'Step 4 · Review',
-  from: 'Click Next · Review on ITC (previous page).',
+  from: 'Click Back to GSTR-3B on ITC Position (previous page), then Next · Review at the bottom of the ITC step.',
   marks: [
     { at: text(/Differences from portal draft/i), closest: CARD, text: 'How many lines differ from the draft the portal makes itself from the GSTR-1 and 2B.' },
     { at: page.getByTestId('notice-risk-tile'), text: 'Notice risk: Clear, or how many checks to look at. Click it to see the checks.' },
