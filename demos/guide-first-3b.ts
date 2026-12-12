@@ -21,8 +21,8 @@ export const meta: GuideMeta = {
   parts: [
     { id: 'A', title: 'Sign in and open the case', lead: 'From the sign-in page to the month\'s GSTR-3B screen.' },
     { id: 'B', title: 'Step 1 · Data', lead: 'What the return is built from: the portal and the purchase register. Read the portal brings it up to date in one go.' },
-    { id: 'C', title: 'Step 2 · Outward supplies', lead: 'Table 3.1 from the filed GSTR-1 and 1A, reverse charge from the books, and Table 5.' },
-    { id: 'D', title: 'Step 3 · Eligible ITC', lead: 'Table 4, summed from the credit decision on each purchase.' },
+    { id: 'C', title: 'Step 2 · Outward supplies', lead: 'Table 3.1 from the filed GSTR-1 and 1A, and reverse charge from the books.' },
+    { id: 'D', title: 'Step 3 · Eligible ITC', lead: 'Table 4, summed from the credit decision on each purchase, and Table 5.' },
     { id: 'E', title: 'Step 4 · Review', lead: 'What will be saved against the portal\'s own draft, and the checks that bring a notice after filing.' },
     { id: 'F', title: 'Step 5 · Offset and pay', lead: 'Credit is set off first. A cash shortfall is paid by challan on the GST portal, then the ledgers are read again.' },
     { id: 'G', title: 'Step 6 · File on the portal', lead: 'Save, pay and settle, confirm the breakup, and file with the code the authorised signatory receives.' },
@@ -48,7 +48,6 @@ export const meta: GuideMeta = {
       ] },
       { heading: 'Warning only', tone: 'warn', lines: [
         'IMS not read, decisions made here not saved on the portal, or records rejected or kept pending in IMS still in the 2B (recompute it).',
-        'Reverse-charge purchases not confirmed.',
         'Table 5 (exempt, nil-rated, non-GST) not confirmed.',
         'Credit or debit notes not split between exports and SEZ.',
         'Table 3.2 cannot be completed from the GSTR-1.',
@@ -193,27 +192,27 @@ await page.keyboard.press('Escape'); await sleep(600);
 
 // ── Part C · Step 2, Outward ─────────────────────────────────────────────────────────────────────────────
 await btn(/Next · Outward/).click(); await btn(/Next · ITC/).waitFor({ timeout: 90_000 }); await sleep(1500);
-const rcmRow = page.getByTestId('line-rcm');
+const rcmRow = page.getByTestId('row-3-1-d');
 await cap({ part: 'C', title: 'Step 2 · Outward',
   from: 'Close the window, then click Next · Outward on Data.',
   marks: [
-    { at: rcmRow, text: 'Reverse charge, from the client\'s books: purchases from unregistered suppliers and imports of services are not on the portal. Click Confirm.' },
-    { at: text(/Liability agrees with GSTR-1/), closest: BANNER, text: 'Our 3.1 against the filed GSTR-1 and 1A.' },
-    { at: text(/3\.1 · Outward and reverse-charge/), closest: CARD, text: 'Table 3.1. Lines from GSTR-1 and 1A are locked; 3.1(d) comes from the books.' },
-    { at: text(/5 · Exempt, nil-rated/), closest: CARD, text: 'Table 5: type exempt, nil-rated and non-GST purchases, then click Confirm, zeros included.' },
-    { at: text('Need to change an outward figure?', true), closest: CARD, text: 'A wrong outward figure is corrected in GSTR-1A, not here.' },
+    { at: text(/3\.1 · Outward and reverse-charge/), closest: CARD, text: 'Table 3.1. Lines from GSTR-1 and 1A are locked.' },
+    { at: rcmRow, text: '3.1(d), reverse charge: from the books (purchase register, Tally or Zoho Books) unless a figure is entered. The row says which. Nothing to confirm.' },
+    { at: rcmRow.getByRole('button', { name: 'Edit' }), text: 'Edit: enter or correct the figure.' },
+    { at: page.getByRole('button', { name: /Show by GSTR-1 section/ }), text: 'The GSTR-1 sections behind 3.1(a). If they do not add up, the difference shows in red above the table.' },
+    { at: btn(/Next · ITC/), text: 'Click Next · ITC.' },
   ] });
 
-await rcmRow.getByRole('button', { name: 'Confirm' }).click(); await text('Confirm reverse-charge purchases', true).waitFor(); await sleep(1200);
+await rcmRow.getByRole('button', { name: 'Edit' }).click(); await text('Reverse-charge purchases', true).waitFor(); await sleep(1200);
 const dialog = page.getByRole('dialog');
-await cap({ part: 'C', title: 'Confirm reverse-charge purchases',
-  from: 'Click Confirm on the reverse-charge line of Outward (previous page). This window opens.',
+await cap({ part: 'C', title: 'Reverse-charge purchases',
+  from: 'Click Edit on row 3.1(d) of Outward (previous page). This window opens.',
   marks: [
-    { at: dialog.getByText('Confirm reverse-charge purchases', { exact: true }), also: dialog.getByText(/Your books show/), text: 'Used in 3.1(d) and 4(A)(3). Filled in from the purchase register\'s reverse-charge rows: none this month.' },
-    { at: dialog.getByText('Taxable value', { exact: true }), also: dialog.getByText(/^Total tax/), text: 'Taxable value and tax by head. Leave the zeros, or type the real figures if the books missed a purchase.' },
-    { at: dialog.getByRole('button', { name: 'Confirm' }), text: 'Click Confirm.' },
+    { at: dialog.getByText('Reverse-charge purchases', { exact: true }), also: dialog.getByText(/Your books show/), text: 'Used in 3.1(d) and 4(A)(3). Filled in from the books: none this month.' },
+    { at: dialog.getByText('Taxable value', { exact: true }), also: dialog.getByText(/^Total tax/), text: 'Type the real figures only if the books missed a purchase.' },
+    { at: dialog.getByRole('button', { name: 'Save' }), text: 'Save keeps the typed figure. Nothing to change here: Cancel.' },
   ] });
-await dialog.getByRole('button', { name: 'Confirm' }).click(); await sleep(2500);
+await dialog.getByRole('button', { name: 'Cancel' }).click(); await sleep(1200);
 
 await btn(/6 File/).click(); await text(/Not ready to file/).waitFor({ timeout: 90_000 }); await sleep(1200);
 await cap({ part: 'C', title: 'If File is opened too early',
@@ -222,31 +221,28 @@ await cap({ part: 'C', title: 'If File is opened too early',
     { at: text(/Not ready to file/), closest: BANNER, text: 'Not ready to file: what blocks filing. Here, the cash shortfall of ₹5,000.' },
     { at: btn(/Go to Offset/), text: 'Click Go to Offset to clear it.' },
     { at: page.getByTestId('gate-warnings'), text: 'Worth a look, not blocking: warnings. Here, Table 5 not confirmed. Filing goes ahead without them.' },
-    { at: page.getByTestId('gate-warnings').getByRole('button', { name: /Go to Outward/ }), text: 'Each warning has its own Go to button.' },
+    { at: page.getByTestId('gate-warnings').getByRole('button', { name: /Go to ITC/ }), text: 'Each warning has its own Go to button.' },
     { at: text('Four steps on the portal', true), closest: CARD, text: 'The portal steps stay closed until nothing blocks.' },
   ] });
 
-await page.getByTestId('gate-warnings').getByRole('button', { name: /Go to Outward/ }).click(); await btn(/Next · ITC/).waitFor({ timeout: 90_000 }); await sleep(1000);
-await btn(/Confirm, zeros included/).click(); await sleep(2500);
-await cap({ part: 'C', title: 'Outward done',
-  from: 'Click Go to Outward on the File step, then Confirm, zeros included on Table 5.',
-  marks: [
-    { at: rcmRow, text: 'Reverse charge confirmed as nil.' },
-    { at: text(/5 · Exempt, nil-rated/), closest: CARD, text: 'Table 5 confirmed, with the time.' },
-    { at: strip, wide: 900, text: 'Outward is ticked.' },
-    { at: btn(/Next · ITC/), text: 'Click Next · ITC.' },
-  ] });
-
 // ── Part D · Step 3, ITC ─────────────────────────────────────────────────────────────────────────────────
-await btn(/Next · ITC/).click(); await btn(/Next · Review/).waitFor({ timeout: 90_000 }); await sleep(1500);
+await page.getByTestId('gate-warnings').getByRole('button', { name: /Go to ITC/ }).click(); await btn(/Next · Review/).waitFor({ timeout: 90_000 }); await sleep(1500);
 const itcRow = page.getByTestId('line-itc');
 await cap({ part: 'D', title: 'Step 3 · ITC',
-  from: 'Click Next · ITC on Outward (previous page).',
+  from: 'Click Go to ITC on the File step (previous page). Normally reached by Next · ITC on Outward.',
   marks: [
     { at: itcRow, text: 'Credit decision on each purchase: a bill in the 2B and the books is claimed by default. Only the exceptions need a look. Click View to see them in ITC Position.' },
     { at: text('ITC as per 2B', true), closest: CARD, text: 'The month\'s 2B: ordinary credit, imports and ISD.' },
     { at: text(/Net ITC · 4C/), closest: CARD, text: '4(C): the net credit that goes to the offset.' },
     { at: text('4 · Eligible ITC', true), closest: CARD, text: 'Table 4 from the decision on each purchase. To change a figure, change the decision in ITC Position.' },
+    { at: text(/5 · Exempt, nil-rated/), closest: CARD, text: 'Table 5: type exempt, nil-rated and non-GST purchases, then click Confirm, zeros included.' },
+  ] });
+
+await btn(/Confirm, zeros included/).click(); await text(/^Confirmed /).waitFor({ timeout: 30_000 }); await sleep(1200);
+await cap({ part: 'D', title: 'Table 5 confirmed', scrollTo: text(/5 · Exempt, nil-rated/), top: 140,
+  from: 'Click Confirm, zeros included on Table 5 (previous page).',
+  marks: [
+    { at: text(/5 · Exempt, nil-rated/), closest: CARD, text: 'Table 5 confirmed, with the time.' },
     { at: text('Portal will check', true), closest: CARD, text: 'The portal\'s checks on Table 4: 6 of 6 pass.' },
   ] });
 
