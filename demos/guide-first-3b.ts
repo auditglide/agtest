@@ -25,7 +25,7 @@ export const meta: GuideMeta = {
     { id: 'D', title: 'Step 3 · Eligible ITC', lead: 'Table 4, summed from the credit decision on each purchase, and Table 5.' },
     { id: 'E', title: 'Step 4 · Review', lead: 'What will be saved against the portal\'s own draft, and the checks that bring a notice after filing.' },
     { id: 'F', title: 'Step 5 · Offset and pay', lead: 'Credit is set off first. A cash shortfall is paid by challan on the GST portal, then the ledgers are read again.' },
-    { id: 'G', title: 'Step 6 · File on the portal', lead: 'Save, pay and settle, confirm the breakup, and file with the code the authorised signatory receives.' },
+    { id: 'G', title: 'Step 6 · File on the portal', lead: 'Connect the client, save on the portal and check what it holds, then pay and file with the code the authorised signatory receives.' },
     { id: 'H', title: 'The filed return', lead: 'The ARN, how the liability was paid, and the PDF for the client.' },
   ],
   rules: {
@@ -166,21 +166,21 @@ await cap({ part: 'B', title: 'Data, read from the portal',
     { at: btn(/Next · Outward/), text: 'Next · Outward opens step 2. It waits only for a GSTR-1 and a 2B.' },
   ] });
 
-const regCard = page.getByTestId('purchase-register-card');
-await cap({ part: 'B', title: 'The purchase register', scrollTo: regCard, top: 120,
-  from: 'Same Data step, scrolled down. Purchase vs 2A/2B shows the same card.',
+const files = page.getByTestId('purchase-files');
+await cap({ part: 'B', title: 'The month\'s purchases', scrollTo: files, top: 160,
+  from: 'Same Data step, scrolled down. Purchase vs 2A/2B shows the same row of tiles.',
   marks: [
-    { at: regCard.getByText(/^Purchase register · /), also: regCard.getByText(/purchases? · /).first(), text: 'The month\'s purchase register: how many purchases, where they came from and when.' },
-    { at: regCard.getByText(/^From /), text: 'The file it was imported from. Click View to open it; See the purchases opens Purchase vs 2A/2B for the month.' },
-    { at: regCard.getByRole('button', { name: /Import/ }), text: 'Import register reads a new file for the month. Purchases added here stay.' },
-    { at: regCard.getByRole('button', { name: /Upload bills/ }), text: 'Upload bills the books missed, PDF or photo. AI reads each one; check it beside the bill and click Add to the register.' },
-    { at: regCard.getByRole('button', { name: /Type one in/ }), text: 'Type one in: supplier, invoice, amounts, reverse charge. Invoice, credit note or debit note.' },
+    { at: files, text: 'Files: the month\'s purchase register, the file it came from (View opens it), and bills added and to check.' },
+    { at: files.getByRole('button', { name: /Add files/ }), text: 'Add files: a purchase register (Excel or CSV) is imported; bills and notes (PDF or photo) are read by AI and listed to check.' },
+    { at: files.getByRole('button', { name: /Type one in/ }), text: 'Type one in: a purchase the books missed, by hand.' },
+    { at: page.getByTestId('source-open-zoho'), text: 'Zoho Books: pulls the month\'s purchases. Click it, then Connect if the client is not connected.' },
+    { at: page.getByTestId('source-open-tally'), text: 'Tally: click it, then Pull Nov 2026 from Tally. The Tally Connector on the office PC sends them.' },
   ] });
 
-await regCard.getByRole('button', { name: /Type one in/ }).click(); await page.getByRole('dialog').waitFor(); await sleep(900);
+await files.getByRole('button', { name: /Type one in/ }).click(); await page.getByRole('dialog').waitFor(); await sleep(900);
 const typeIn = page.getByRole('dialog');
 await cap({ part: 'B', title: 'Adding a purchase the books missed', area: typeIn, areaPad: 14,
-  from: 'Click Type one in on the Purchase register card (previous page). Upload bills opens the same window, filled in from the bill, with the bill beside it.',
+  from: 'Click Type one in on the Files tile (previous page). A bill added through Add files opens the same window, filled in from the bill, with the bill beside it.',
   marks: [
     { at: typeIn.getByRole('radiogroup'), text: 'Invoice, credit note or debit note. A credit note is carried as negative.' },
     { at: typeIn.getByText('Supplier GSTIN', { exact: true }), also: typeIn.getByText('Invoice date', { exact: true }), text: 'Supplier, invoice number and date. No GSTIN is allowed only for reverse charge.' },
@@ -220,16 +220,14 @@ await cap({ part: 'C', title: 'If File is opened too early',
   marks: [
     { at: text(/Not ready to file/), closest: BANNER, text: 'Not ready to file: what blocks filing. Here, the cash shortfall of ₹5,000.' },
     { at: btn(/Go to Offset/), text: 'Click Go to Offset to clear it.' },
-    { at: page.getByTestId('gate-warnings'), text: 'Worth a look, not blocking: warnings. Here, Table 5 not confirmed. Filing goes ahead without them.' },
-    { at: page.getByTestId('gate-warnings').getByRole('button', { name: /Go to ITC/ }), text: 'Each warning has its own Go to button.' },
-    { at: text('Four steps on the portal', true), closest: CARD, text: 'The portal steps stay closed until nothing blocks.' },
+    { at: page.getByTestId('filing-card'), text: 'The filing steps stay closed until nothing blocks. Warnings, such as Table 5 not confirmed, show on their own steps and do not stop filing.' },
   ] });
 
 // ── Part D · Step 3, ITC ─────────────────────────────────────────────────────────────────────────────────
-await page.getByTestId('gate-warnings').getByRole('button', { name: /Go to ITC/ }).click(); await btn(/Next · Review/).waitFor({ timeout: 90_000 }); await sleep(1500);
+await page.getByRole('button', { name: /^\s*3\s*ITC\s*$/ }).click(); await btn(/Next · Review/).waitFor({ timeout: 90_000 }); await sleep(1500);
 const itcRow = page.getByTestId('line-itc');
 await cap({ part: 'D', title: 'Step 3 · ITC',
-  from: 'Click Go to ITC on the File step (previous page). Normally reached by Next · ITC on Outward.',
+  from: 'Click 3 ITC on the step strip. Normally reached by Next · ITC on Outward.',
   marks: [
     { at: itcRow, text: 'Credit decision on each purchase: a bill in the 2B and the books is claimed by default. Only the exceptions need a look. Click View to see them in ITC Position.' },
     { at: text('ITC as per 2B', true), closest: CARD, text: 'The month\'s 2B: ordinary credit, imports and ISD.' },
@@ -328,28 +326,25 @@ await page.getByRole('radio', { name: 'Through AuditGlide' }).click(); await btn
 await cap({ part: 'G', title: 'Ready to file',
   from: 'Scroll down and click Next · File at the bottom of Offset and pay (previous page).',
   marks: [
-    { at: page.getByRole('radiogroup', { name: 'How this client files' }), text: 'How this client files, chosen once: Through AuditGlide (we save, pay and file, with the client\'s login code and the signatory\'s signing code) or JSON upload.' },
+    { at: page.getByRole('radiogroup', { name: 'How this client files' }), text: 'How this client files, chosen once: Through AuditGlide, or JSON upload (download the file, file it on the portal, record the ARN).' },
     { at: page.getByTestId('filing-summary'), text: 'What is being filed: ₹50,000 liability, ₹40,000 from credit, ₹10,000 from cash.' },
-    { at: page.getByTestId('client-connected'), text: 'Client connected: the client\'s login code is in. If not, this line has Send code to client, then Code and Connect, as in GSTR-1; the steps wait until then.' },
-    { at: page.getByTestId('breakup-line'), text: 'Under step 3: the tax by the period it relates to. All of it is this month here; Add an earlier period opens the month and the heads.' },
-    { at: btn('Save on the portal'), text: 'Click Save on the portal: step 1. The four steps are done in order, one button each.' },
+    { at: page.getByTestId('client-connected'), text: '1 · Connect the client: the client\'s login code. If it is not in, this step has Send code to client, then Code and Connect, as in GSTR-1.' },
+    { at: btn('Save on the portal'), text: '2 · Click Save on the portal: the return goes to the portal and is read back.' },
+    { at: page.getByTestId('breakup-line'), text: '3 · File. Under it, the tax by the period it relates to: all of it this month here. Add an earlier period opens the month and the heads.' },
   ] });
-await btn(/Save on the portal/).click(); await text(/Pay and settle/).first().waitFor(); await sleep(6000);
-await btn(/Pay and settle/).click(); await sleep(6000);
-await btn(/Confirm the breakup/).click(); await btn(/Send signing code/).waitFor({ timeout: 90_000 }); await sleep(1500);
-await cap({ part: 'G', title: 'Saved, paid and the breakup confirmed',
-  from: 'Same page. Click Save on the portal, then Pay and settle, then Confirm the breakup; the button changes after each.',
+await btn(/Save on the portal/).click(); await page.getByTestId('saved-check').waitFor({ timeout: 90_000 }); await sleep(1500);
+await cap({ part: 'G', title: 'Saved, and what the portal holds', scrollTo: page.getByTestId('filing-card'), top: 120,
+  from: 'Same page, after Save on the portal.',
   marks: [
-    { at: text('Save GSTR-3B', true), also: text('Confirm the liability breakup', true), wide: 780, text: 'Each step is ticked with its time once the portal confirms it. Pay and settle sets off the credit and the cash.' },
-    { at: page.getByTestId('breakup-line'), text: 'Under step 3: the breakup as the portal shows it after payment.' },
-    { at: btn(/Send signing code/), text: 'Click Send signing code: a new code goes to the authorised signatory\'s registered mobile and email, to sign the return.' },
-    { at: text(/Ready to file\. Send signing code/), closest: BANNER, text: 'Ready to file.' },
+    { at: page.getByTestId('saved-check'), text: 'Read back from the portal after the save, beside what we prepared. A line that differs is in red.' },
+    { at: btn(/Pay and send signing code/), text: 'Click Pay and send signing code: the portal sets off the credit and the cash, takes the breakup, and sends a signing code to the authorised signatory\'s mobile and email.' },
   ] });
-await btn(/Send signing code/).click(); await page.getByLabel('Signing code').waitFor({ timeout: 60_000 }); await sleep(1200);
+await btn(/Pay and send signing code/).click(); await page.getByLabel('Signing code').waitFor({ timeout: 90_000 }); await sleep(1200);
 await page.getByLabel('Signing code').fill('123456'); await sleep(600);
-await cap({ part: 'G', title: 'File with the signing code',
-  from: 'Same page, after Send signing code.',
+await cap({ part: 'G', title: 'File with the signing code', scrollTo: page.getByTestId('step-file'), top: 300,
+  from: 'Same page, after Pay and send signing code.',
   marks: [
+    { at: page.getByTestId('step-file'), text: 'When it was paid and settled, and when the breakup and the signing code were sent.' },
     { at: page.getByLabel('Signing code'), text: 'Type the signing code the signatory received: the new one, not the client\'s login code.' },
     { at: btn('File the return'), text: 'Click File the return.' },
     { at: btn('Send signing code again'), text: 'Click Send signing code again if the first code expired.' },
