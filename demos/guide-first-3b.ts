@@ -67,7 +67,7 @@ export const meta: GuideMeta = {
   },
 };
 
-const { page, cap, finish } = await openGuide(process.env.GUIDE_OUT!, meta);
+const { page, cap, narrate, finish } = await openGuide(process.env.GUIDE_OUT!, meta);
 const btn = (n: RegExp | string) => btnOf(page, n);
 const text = (t: string | RegExp, exact = false) => page.getByText(t, { exact }).first();
 const fail = async (e: unknown) => { console.error(e); await page.screenshot({ path: `${process.env.GUIDE_OUT}/FAILED.png` }).catch(() => undefined); await finish(); process.exit(1); };
@@ -75,6 +75,7 @@ process.on('unhandledRejection', fail);
 
 // ── Part A ───────────────────────────────────────────────────────────────────────────────────────────────
 await page.goto(`${BASE}/login`); await page.getByPlaceholder('you@yourfirm.com').waitFor(); await sleep(800);
+await narrate('Filing a GSTR-3B in AuditGlide, from the case to the A R N. The sample client is Ambar Foods, November 2026. This runs on a test copy: nothing is sent to the GST portal.');
 await page.getByPlaceholder('you@yourfirm.com').fill(c.email); await page.getByPlaceholder('••••••••').fill(c.password);
 await cap({ part: 'A', title: 'Sign in', full: true,
   from: 'Open AuditGlide in the browser. The sign-in page opens.',
@@ -112,16 +113,16 @@ await cap({ part: 'A', title: 'The case and its GSTR-3B card',
 await openCase(page, c, /Read the portal|Filed/); await sleep(1500);
 const strip = btn(/Outward/);
 const dataCard = page.getByTestId('data-step');
-const dline = (k: string) => page.getByTestId(`line-${k}`).first();
+const dline = (k: string) => page.getByTestId(`portal-row-${k}`).first();
 await cap({ part: 'B', title: 'Step 1 · Data',
   from: 'Click Open on the case\'s GSTR-3B card (previous page). The GSTR-3B screen opens on Data.',
   marks: [
     { at: strip, wide: 900, text: 'Six steps: Data, then the five filing steps. A step is ticked once it is finished; click any step to open it.' },
-    { at: dataCard.getByText('What this return is built from', { exact: true }), also: dataCard.getByText(/^As held now/), text: 'What the return is built from, as held now: what the nightly read brought in.' },
-    { at: dline('gstr1'), text: 'GSTR-1: filed, as the portal shows it, with when it was read.' },
-    { at: dline('ims'), text: 'IMS: read from the portal and compared with the 2B. Not read yet here.' },
-    { at: dline('gstr2b'), text: 'GSTR-2B: the credit side of the return.' },
-    { at: dline('ledgers'), text: 'The credit and cash ledgers the offset and the challan use.' },
+    { at: dataCard.getByText('Read from the portal', { exact: true }), also: dataCard.getByText(/^As held now/), text: 'What is held from the portal: whatever the nightly read brought in.' },
+    { at: dline('gstr1'), text: 'GSTR-1: filed, with its taxable value and tax, and when it was read.' },
+    { at: dline('gstr2b'), text: 'GSTR-2B: the records and the ITC it offers.' },
+    { at: dline('ims'), text: 'IMS: not read yet here.' },
+    { at: dline('ledger_cash'), also: dline('ledger_credit'), text: 'The cash and credit ledgers the offset and the challan use.' },
     { at: btn(/^Read the portal$/), text: 'Click Read the portal to bring everything up to date in one go.' },
     { at: text('Estimated this month', true), closest: CARD, text: 'The month from what is held: ₹5,000 still to deposit.' },
   ] });
@@ -161,7 +162,7 @@ await cap({ part: 'B', title: 'Data, read from the portal',
   from: 'Click Done in the window (previous page).',
   marks: [
     { at: dataCard.getByText(/^Portal read /), text: 'When the portal was read.' },
-    { at: dline('ims'), text: 'IMS matches the 2B: nothing rejected or kept pending is still in it.' },
+    { at: dline('ims'), text: 'IMS read: it matches the 2B, so nothing rejected or kept pending is still in it.' },
     { at: btn(/Read the portal again/), text: 'Read the portal again after the client files, or after a challan is paid.' },
     { at: btn(/Next · Outward/), text: 'Next · Outward opens step 2. It waits only for a GSTR-1 and a 2B.' },
   ] });
@@ -199,6 +200,7 @@ await cap({ part: 'C', title: 'Step 2 · Outward',
     { at: text(/3\.1 · Outward and reverse-charge/), closest: CARD, text: 'Table 3.1. Lines from GSTR-1 and 1A are locked.' },
     { at: rcmRow, text: '3.1(d), reverse charge: from the books (purchase register, Tally or Zoho Books) unless a figure is entered. The row says which. Nothing to confirm.' },
     { at: rcmRow.getByRole('button', { name: 'Edit' }), text: 'Edit: enter or correct the figure.' },
+    { at: page.getByTestId('correct-in-gstr1a'), text: 'Correct in GSTR-1A: a wrong outward figure is corrected there, while this return is open.' },
     { at: page.getByRole('button', { name: /Show by GSTR-1 section/ }), text: 'The GSTR-1 sections behind 3.1(a). If they do not add up, the difference shows in red above the table.' },
     { at: btn(/Next · ITC/), text: 'Click Next · ITC.' },
   ] });
@@ -310,11 +312,32 @@ await cap({ part: 'F', title: 'Paid in cash', scrollTo: text('6.2 · Paid in cas
     { at: row('Shortfall, all heads'), text: 'Total still to deposit, all heads.' },
   ] });
 
-demoData('deposit 6 5000');
+/*
+ * THE PAYMENT, ON SCREEN (13 Dec 2026). With the stand-in portal on, Pay on the GST portal opens a stand-in for the
+ * portal's payment page (the API's /gstr3b/stub/payment). It is opened in this tab rather than a new one, so the
+ * video shows it: a second tab is recorded as a second video.
+ */
+await page.evaluate(() => { window.open = ((u?: string | URL) => { if (u) location.href = String(u); return null; }) as typeof window.open; });
+await page.getByTestId('cash-banner').getByRole('button', { name: /Pay on the GST portal/ }).click();
+await page.getByTestId('stub-pay').waitFor({ timeout: 30_000 }); await sleep(800);
+await cap({ part: 'F', title: 'Paying the challan', full: true,
+  from: 'Click Pay on the GST portal in the banner on Offset and pay (previous page). The portal\'s payment page opens; this test copy opens a stand-in for it.',
+  marks: [
+    { at: page.locator('table').first(), text: 'The challan by head: ₹5,000 IGST, the shortfall Offset and pay showed. Create the same on the portal.' },
+    { at: page.getByTestId('stub-pay'), text: 'Pay. On this test copy nothing is paid anywhere: the amount is added to the client\'s cash ledger.' },
+  ] });
+await page.getByTestId('stub-pay').click(); await page.getByTestId('stub-paid').waitFor({ timeout: 30_000 }); await sleep(800);
+await cap({ part: 'F', title: 'Challan paid', full: true,
+  from: 'Click Pay on the payment page (previous page).',
+  marks: [
+    { at: page.getByTestId('stub-paid'), text: 'Payment successful, with the CIN. Go back to AuditGlide and click Refresh ledgers.' },
+  ] });
+await page.goto(`${BASE}/cases/${c.caseId}/gstr3b?step=offset`); await page.getByTestId('cash-banner').waitFor({ timeout: 60_000 }); await sleep(1200);
+await narrate('Back in AuditGlide, on Offset and pay. Click Refresh ledgers.');
 await btn('Refresh ledgers').click();
 await text(/Cash shortfall is 0/).waitFor({ timeout: 60_000 }); await sleep(1500);
 await cap({ part: 'F', title: 'After the deposit',
-  from: 'Pay the ₹5,000 challan on the GST portal in the tab Pay on the GST portal opened, come back to this tab and click Refresh ledgers.',
+  from: 'Back on Offset and pay, click Refresh ledgers in the banner.',
   marks: [
     { at: page.getByTestId('cash-banner'), text: 'Cash shortfall is 0: the cash ledger now holds ₹10,000 and covers the liability. The buttons go.' },
     { at: strip, wide: 900, text: 'Offset and pay is ticked. Next · File is at the bottom of the page.' },
@@ -364,5 +387,6 @@ await cap({ part: 'H', title: 'Filed',
     { at: text(/Completed - Pending Verification/), text: 'The case moves to Completed - Pending Verification.' },
   ] });
 
+await narrate('That is the whole return: data, outward, I T C, review, offset and pay, and file.');
 await finish();
 console.log('done');

@@ -1,12 +1,20 @@
 /**
- * Screen-guide capture for the CA guides: a browser with no video and no caption card, a sharp screenshot of
- * each screen, and the position of every numbered box measured from the live page. The boxes are drawn when
- * the PDF is rendered (guide-render.ts), not burnt into the picture, so the words can be corrected without
- * capturing again.
+ * Screen-guide capture for the CA guides: a sharp screenshot of each screen, and the position of every numbered
+ * box measured from the live page. The boxes are drawn when the PDF is rendered (guide-render.ts), not burnt into
+ * the picture, so the words can be corrected without capturing again.
+ *
+ * VIDEO, FROM THE SAME RUN (13 Dec 2026). With GUIDE_VIDEO set to an .mp4 path, the run is also recorded. After
+ * each screenshot (taken clean), the screen's title is spoken, then each numbered point in turn: the element is
+ * boxed in red as in the PDF, the caption card shows the words, and the Mac's voice reads them (`say`, voice
+ * GUIDE_VOICE, Rishi by default). The run waits for each clip, so voice and screen stay together; at the end the
+ * clips are laid on the recording at the moments they were spoken (ffmpeg). One run, one PDF, one video, the
+ * same words in both.
  */
 import { chromium, type Locator, type Page } from '@playwright/test';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dismissBanner, sleep } from './lib.js';
+import { mkdirSync, writeFileSync, readdirSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { dismissBanner, sleep, caption, clearCaption, highlight } from './lib.js';
 
 /** One numbered box: what it points at, and the line under the picture that explains it. */
 export interface Mark {
@@ -35,7 +43,13 @@ const NAV_W = 256;
 export async function openGuide(outDir: string, meta: GuideMeta) {
   mkdirSync(outDir, { recursive: true });
   const browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: 'en-IN', timezoneId: 'Asia/Kolkata' });
+  const video = process.env.GUIDE_VIDEO ?? '';
+  const videoDir = path.join(outDir, 'video');
+  if (video) { rmSync(videoDir, { recursive: true, force: true }); mkdirSync(videoDir, { recursive: true }); }
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: 'en-IN', timezoneId: 'Asia/Kolkata',
+    ...(video ? { recordVideo: { dir: videoDir, size: { width: 1440, height: 900 } } } : {}),
+  });
   await context.addInitScript(() => {
     try {
       const ist = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
@@ -50,6 +64,21 @@ export async function openGuide(outDir: string, meta: GuideMeta) {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(30_000);
+  const t0 = Date.now();   // the recording starts with the page
+  const clips: { file: string; at: number }[] = [];
+  const voice = process.env.GUIDE_VOICE ?? 'Rishi';
+  /** Read aloud, and wait until it has been said. Words written for the eye are made easier on the ear. */
+  const speak = async (words: string): Promise<void> => {
+    if (!video) return;
+    const said = words
+      .replace(/\s*\(previous page\)/g, '').replace(/·/g, ',').replace(/"/g, '')
+      .replace(/(\d)\.(\d)\(([a-e])\)/g, '$1.$2 $3').replace(/\bvs\b/g, 'versus').replace(/\bITC\b/g, 'I T C').replace(/\bIMS\b/g, 'I M S');
+    const file = path.join(videoDir, `say-${String(clips.length).padStart(3, '0')}.aiff`);
+    execFileSync('say', ['-v', voice, '-r', '178', '-o', file, said]);
+    const secs = Number(/estimated duration: ([\d.]+)/.exec(execFileSync('afinfo', [file]).toString())?.[1] ?? '3');
+    clips.push({ file, at: Date.now() - t0 });
+    await sleep(Math.round(secs * 1000) + 450);
+  };
   const shots: Shot[] = [];
   let n = 0;
 
@@ -111,10 +140,46 @@ export async function openGuide(outDir: string, meta: GuideMeta) {
     shots.push({ part: o.part, title: o.title, from: o.from, image, width: clip.width, height: clip.height, marks, items, ...(o.note ? { note: o.note } : {}) });
     writeFileSync(`${outDir}/manifest.json`, JSON.stringify({ meta, shots }, null, 2));
     console.log('captured', image, o.part, o.title);
-  }
 
-  const finish = async () => { await browser.close(); console.log(`MISSED TOTAL ${missed.length}`); };
-  return { page, cap, finish };
+    // The video's turn: the title, then each point boxed and read aloud. After the screenshot, so the PDF stays clean.
+    if (video) {
+      await caption(page, o.title, '', 0, [meta.parts.find((x) => x.id === o.part)?.title ?? '', '']);
+      await speak(o.title + '.');
+      for (const m of o.marks) {
+        try { await highlight(page, { at: m.at, also: m.also, closest: m.closest, wide: m.wide }); } catch { continue; }
+        await caption(page, o.title, m.text, 0, [meta.parts.find((x) => x.id === o.part)?.title ?? '', '']);
+        await speak(m.text);
+      }
+      await clearCaption(page);
+    }
+  }
+  /** A spoken line between screens, with the caption card, for a step the pictures do not show. */
+  const narrate = async (words: string): Promise<void> => {
+    if (!video) return;
+    await caption(page, words, '', 0, ['', '']);
+    await speak(words);
+    await clearCaption(page);
+  };
+
+  const finish = async () => {
+    await sleep(video ? 2000 : 0);
+    await context.close();
+    await browser.close();
+    console.log(`MISSED TOTAL ${missed.length}`);
+    if (!video) return;
+    // Lay each clip on the recording at the moment it was spoken, and make the MP4.
+    const webm = readdirSync(videoDir).find((f) => f.endsWith('.webm'));
+    if (!webm) { console.log('NO VIDEO RECORDED'); return; }
+    const args = ['-y', '-loglevel', 'error', '-i', path.join(videoDir, webm)];
+    for (const c of clips) args.push('-i', c.file);
+    const delays = clips.map((c, i) => `[${i + 1}:a]adelay=${c.at}|${c.at}[a${i}]`).join(';');
+    const mix = clips.map((_, i) => `[a${i}]`).join('') + `amix=inputs=${clips.length}:normalize=0:dropout_transition=0[aout]`;
+    mkdirSync(path.dirname(video), { recursive: true });
+    args.push('-filter_complex', `${delays};${mix}`, '-map', '0:v', '-map', '[aout]', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', video);
+    execFileSync('ffmpeg', args, { stdio: 'inherit', maxBuffer: 1 << 26 });
+    console.log('video', video);
+  };
+  return { page, cap, narrate, finish };
 }
 
 export const btnOf = (page: Page, name: RegExp | string) => page.getByRole('button', { name }).first();
