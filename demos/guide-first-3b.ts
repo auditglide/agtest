@@ -294,12 +294,11 @@ await btn(/Next · Offset/).click(); await btn(/Next · File/).waitFor({ timeout
 await cap({ part: 'F', title: 'Offset and pay',
   from: 'Click Next · Offset & pay on Review (previous page).',
   marks: [
-    { at: text(/Cash shortfall ₹5,000/), closest: BANNER, text: 'Cash still to find: ₹5,000. Filing opens when it is 0.' },
+    { at: page.getByTestId('cash-banner'), text: 'Cash still to deposit: ₹5,000, by head (IGST here). Filing opens when it is 0.' },
     { at: text('6.1 · ITC utilisation', true), closest: CARD, text: '6.1: tax paid through credit, head by head. The boxes can be changed by hand.' },
     { at: page.getByTestId('credit-available'), text: 'Credit available, and what is left after the offset. A grid changed by hand gets a Reset button.' },
-    { at: text(/Challan · PMT-06/), closest: CARD, text: 'Challan PMT-06: the deposit still needed, by head. ₹5,000 IGST here.' },
     { at: btn('Pay on the GST portal'), text: 'Click Pay on the GST portal: the portal\'s payment page opens in a new tab. Create and pay the challan there.' },
-    { at: btn('Refresh ledgers'), also: page.getByTestId('ledgers-read-at'), text: 'Back here, click Refresh ledgers to read the cash ledger again. Under it: when the ledgers were last read.' },
+    { at: btn('Refresh ledgers'), also: page.getByTestId('ledgers-read-at'), text: 'Back here, click Refresh ledgers to read the cash ledger again. Beside it: when the ledgers were last read.' },
   ] });
 const row = (t: string) => page.locator('tr', { hasText: t }).first();
 await cap({ part: 'F', title: 'Paid in cash', scrollTo: text('6.2 · Paid in cash', true), top: 110,
@@ -315,30 +314,25 @@ await cap({ part: 'F', title: 'Paid in cash', scrollTo: text('6.2 · Paid in cas
 
 demoData('deposit 6 5000');
 await btn('Refresh ledgers').click();
-await text(/Nothing to pay/).waitFor({ timeout: 60_000 }); await sleep(1500);
+await text(/Cash shortfall is 0/).waitFor({ timeout: 60_000 }); await sleep(1500);
 await cap({ part: 'F', title: 'After the deposit',
   from: 'Pay the ₹5,000 challan on the GST portal in the tab Pay on the GST portal opened, come back to this tab and click Refresh ledgers.',
   marks: [
-    { at: text(/Cash shortfall is 0/), closest: BANNER, text: 'Cash shortfall is 0.' },
-    { at: text(/Challan · PMT-06/), closest: CARD, text: 'Nothing to pay: the cash ledger now holds ₹10,000 and covers the liability.' },
-    { at: strip, wide: 900, text: 'Offset and pay is ticked.' },
-    { at: btn(/Next · File/), text: 'Click Next · File.' },
+    { at: page.getByTestId('cash-banner'), text: 'Cash shortfall is 0: the cash ledger now holds ₹10,000 and covers the liability. The buttons go.' },
+    { at: strip, wide: 900, text: 'Offset and pay is ticked. Next · File is at the bottom of the page.' },
   ] });
 
 // ── Part G ───────────────────────────────────────────────────────────────────────────────────────────────
-await btn(/Next · File/).click(); await btn(/Save on the portal|File through AuditGlide/).waitFor({ timeout: 90_000 }); await sleep(1200);
-await btn(/^File through AuditGlide/).click(); await sleep(2500);
+await btn(/Next · File/).click(); await page.getByRole('radio', { name: 'Through AuditGlide' }).waitFor({ timeout: 90_000 }); await sleep(1200);
+await page.getByRole('radio', { name: 'Through AuditGlide' }).click(); await btn(/Save on the portal/).waitFor({ timeout: 30_000 }); await sleep(2000);
 await cap({ part: 'G', title: 'Ready to file',
-  from: 'Click Next · File on Offset and pay (previous page).',
+  from: 'Scroll down and click Next · File at the bottom of Offset and pay (previous page).',
   marks: [
-    { at: text('Upload preference', true), closest: CARD, text: 'Click File through AuditGlide: we save, pay and file on the portal, with the client\'s login code and a signing code the authorised signatory receives. Or click Download the JSON and file on the portal yourself.' },
-    { at: text('You are filing', true), closest: CARD, text: 'The liability and how it is paid: ₹40,000 from credit, ₹10,000 from cash.' },
-    { at: text('Tax liability breakup', true), closest: CARD, text: 'The tax by the period it relates to. All of it is this period here; to add an earlier period, type the month and the heads, then click Add an earlier period.' },
-    { at: text('Authorised signatory', true), closest: CARD, text: 'The authorised signatory on record.' },
+    { at: page.getByRole('radiogroup', { name: 'How this client files' }), text: 'How this client files, chosen once: Through AuditGlide (we save, pay and file, with the client\'s login code and the signatory\'s signing code) or JSON upload.' },
+    { at: page.getByTestId('filing-summary'), text: 'What is being filed: ₹50,000 liability, ₹40,000 from credit, ₹10,000 from cash.' },
     { at: page.getByTestId('client-connected'), text: 'Client connected: the client\'s login code is in. If not, this line has Send code to client, then Code and Connect, as in GSTR-1; the steps wait until then.' },
-    { at: text('Four steps on the portal', true), closest: CARD, text: 'The four portal steps, done in order, one button each.' },
-    { at: btn('Save on the portal'), text: 'Click Save on the portal: step 1.' },
-    { at: text('Nothing sent yet.', true), closest: BANNER, text: 'Where the filing stands.' },
+    { at: page.getByTestId('breakup-line'), text: 'Under step 3: the tax by the period it relates to. All of it is this month here; Add an earlier period opens the month and the heads.' },
+    { at: btn('Save on the portal'), text: 'Click Save on the portal: step 1. The four steps are done in order, one button each.' },
   ] });
 await btn(/Save on the portal/).click(); await text(/Pay and settle/).first().waitFor(); await sleep(6000);
 await btn(/Pay and settle/).click(); await sleep(6000);
@@ -347,7 +341,7 @@ await cap({ part: 'G', title: 'Saved, paid and the breakup confirmed',
   from: 'Same page. Click Save on the portal, then Pay and settle, then Confirm the breakup; the button changes after each.',
   marks: [
     { at: text('Save GSTR-3B', true), also: text('Confirm the liability breakup', true), wide: 780, text: 'Each step is ticked with its time once the portal confirms it. Pay and settle sets off the credit and the cash.' },
-    { at: text('On the portal', true), also: text('Add an earlier period', true), text: 'The breakup as the portal shows it after payment.' },
+    { at: page.getByTestId('breakup-line'), text: 'Under step 3: the breakup as the portal shows it after payment.' },
     { at: btn(/Send signing code/), text: 'Click Send signing code: a new code goes to the authorised signatory\'s registered mobile and email, to sign the return.' },
     { at: text(/Ready to file\. Send signing code/), closest: BANNER, text: 'Ready to file.' },
   ] });
